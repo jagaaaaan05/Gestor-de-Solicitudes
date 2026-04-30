@@ -1,0 +1,319 @@
+﻿{% extends "layout.html" %}
+
+{% block title %}Estadísticas - Gestor de Solicitudes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_estadisticas.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        {% if error %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-triangle"></i> {{ error }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endif %}
+        <div class="stats-hero shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                    <div class="mini-badge mb-3"><i class="bi bi-activity"></i> Vista operativa consolidada</div>
+                    <h2 class="mb-2">Estadisticas conectadas a solicitudes y cupos</h2>
+                    <p class="stats-subtitle mb-0">
+                        Esta vista resume demanda, disponibilidad y carga por unidad para que administracion pueda detectar saturaciones y tomar decisiones antes de que afecten el registro publico.
+                    </p>
+                </div>
+                <a href="{{ url_for('admin.panel') }}" class="btn btn-light text-dark fw-semibold">
+                    <i class="bi bi-arrow-left"></i> Volver al panel
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card stats-kpi stats-kpi-primary h-100">
+            <div class="card-body">
+                <span class="icon-shell"><i class="bi bi-card-checklist"></i></span>
+                <h3>{{ total_solicitudes }}</h3>
+                <small>Solicitudes registradas</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card stats-kpi stats-kpi-emerald h-100">
+            <div class="card-body">
+                <span class="icon-shell"><i class="bi bi-people"></i></span>
+                <h3>{{ total_usuarios }}</h3>
+                <small>Usuarios solicitados</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card stats-kpi stats-kpi-amber h-100">
+            <div class="card-body">
+                <span class="icon-shell"><i class="bi bi-grid"></i></span>
+                <h3>{{ total_cupos_generales }}</h3>
+                <small>Cupos generales</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card stats-kpi stats-kpi-sky h-100">
+            <div class="card-body">
+                <span class="icon-shell"><i class="bi bi-calendar2-week"></i></span>
+                <h3>{{ total_cupos_diarios }}</h3>
+                <small>Cupos por fecha</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card stats-kpi stats-kpi-slate h-100">
+            <div class="card-body">
+                <span class="icon-shell"><i class="bi bi-ticket-perforated"></i></span>
+                <h3>{{ total_cupos }}</h3>
+                <small>Disponibilidad visible</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card stats-kpi stats-kpi-rose h-100">
+            <div class="card-body">
+                <span class="icon-shell"><i class="bi bi-speedometer"></i></span>
+                <h3>{{ ocupacion_global }}%</h3>
+                <small>Ocupación global</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card section-card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-bar-chart-line"></i> Estado actual de solicitudes</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-3">
+                        <div class="state-chip">
+                            <div class="value text-warning">{{ estados_solicitudes.Pendiente }}</div>
+                            <div class="small text-muted mt-2">Pendientes</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-3">
+                        <div class="state-chip">
+                            <div class="value text-success">{{ estados_solicitudes.Aprobada }}</div>
+                            <div class="small text-muted mt-2">Aprobadas</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-3">
+                        <div class="state-chip">
+                            <div class="value text-danger">{{ estados_solicitudes.Rechazada }}</div>
+                            <div class="small text-muted mt-2">Rechazadas</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-3">
+                        <div class="state-chip">
+                            <div class="value text-primary">{{ estados_solicitudes.Completada }}</div>
+                            <div class="small text-muted mt-2">Completadas</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    {% for unidad, stats in top_unidades %}
+                        <div class="col-md-6">
+                            <div class="top-unit-card h-100">
+                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                    <div>
+                                        <div class="fw-semibold">{{ unidad }}</div>
+                                        <small class="text-muted">{{ stats.total_solicitudes }} solicitudes procesadas</small>
+                                    </div>
+                                    <span class="badge bg-primary">{{ stats.total_usuarios }} usuarios</span>
+                                </div>
+                                {% set top_meter = 'success' %}
+                                {% if stats.ocupacion_pct >= 80 %}
+                                    {% set top_meter = 'danger' %}
+                                {% elif stats.ocupacion_pct >= 50 %}
+                                    {% set top_meter = 'warning' %}
+                                {% endif %}
+                                <div class="d-flex justify-content-between small text-muted mb-2">
+                                    <span>Ocupación estimada</span>
+                                    <span>{{ stats.ocupacion_pct }}%</span>
+                                </div>
+                                <div class="meter-track">
+                                    <span class="meter-fill {{ top_meter }}" data-width="{{ stats.ocupacion_pct }}"></span>
+                                </div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="col-12 text-muted">No hay unidades con actividad registrada.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card section-card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-bell"></i> Alertas operativas</h5>
+            </div>
+            <div class="card-body">
+                {% set alertas = estadisticas_unidades | dictsort | selectattr('1.cupos_disponibles', 'lt', 10) | list %}
+                {% if alertas %}
+                    {% for unidad, stats in alertas %}
+                        <div class="soft-panel p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong>{{ unidad }}</strong>
+                                <span class="badge bg-warning text-dark">Atencion</span>
+                            </div>
+                            <div class="small text-muted mb-2">Disponibilidad por debajo del umbral recomendado.</div>
+                            <div class="d-flex justify-content-between small">
+                                <span>{{ stats.cupos_disponibles }} cupos visibles</span>
+                                <span>{{ stats.solicitudes_pendientes }} pendientes</span>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="soft-panel p-4 text-center">
+                        <div class="mb-2 text-success fs-3"><i class="bi bi-check-circle"></i></div>
+                        <strong>Sin alertas criticas</strong>
+                        <div class="small text-muted mt-2">Todas las unidades tienen una disponibilidad razonable para operar.</div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card section-card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-building"></i> Desempeno por unidad</h5>
+        <span class="mini-badge"><i class="bi bi-diagram-2"></i> Basado en cupos y solicitudes vigentes</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle unit-table">
+            <thead class="table-light">
+                <tr>
+                    <th>Unidad</th>
+                    <th>Solicitudes</th>
+                    <th>Usuarios</th>
+                    <th>Pendientes</th>
+                    <th>Generales</th>
+                    <th>Diarios</th>
+                    <th>Disponibles</th>
+                    <th>Ocupación</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for unidad, stats in estadisticas_unidades.items() %}
+                    <tr>
+                        <td>
+                            <div class="unit-name">
+                                <strong>{{ unidad }}</strong>
+                                <small>{{ stats.cupos_generales }} gen. / {{ stats.cupos_diarios }} diarios</small>
+                            </div>
+                        </td>
+                        <td><span class="badge bg-info">{{ stats.total_solicitudes }}</span></td>
+                        <td><span class="badge bg-primary">{{ stats.total_usuarios }}</span></td>
+                        <td><span class="badge bg-warning text-dark">{{ stats.solicitudes_pendientes }}</span></td>
+                        <td>{{ stats.cupos_generales }}</td>
+                        <td>{{ stats.cupos_diarios }}</td>
+                        <td><span class="badge bg-success">{{ stats.cupos_disponibles }}</span></td>
+                        <td>
+                            {% set meter_class = 'success' %}
+                            {% if stats.ocupacion_pct >= 80 %}
+                                {% set meter_class = 'danger' %}
+                            {% elif stats.ocupacion_pct >= 50 %}
+                                {% set meter_class = 'warning' %}
+                            {% endif %}
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="meter-track flex-grow-1">
+                                    <span class="meter-fill {{ meter_class }}" data-width="{{ stats.ocupacion_pct }}"></span>
+                                </div>
+                                <span class="fw-semibold small">{{ stats.ocupacion_pct }}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">No hay datos para mostrar.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card section-card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-calendar2-range"></i> Demanda por fecha</h5>
+            </div>
+            <div class="card-body">
+                {% for fila in resumen_fechas %}
+                    {% if fila.balance < 0 %}
+                        {% set balance_class = 'bad' %}
+                    {% elif fila.balance == 0 %}
+                        {% set balance_class = 'warn' %}
+                    {% else %}
+                        {% set balance_class = 'good' %}
+                    {% endif %}
+                    <div class="timeline-row">
+                        <div class="timeline-date">{{ fila.fecha }}</div>
+                        <div>
+                            <div class="fw-semibold">{{ fila.total_solicitudes }} solicitudes y {{ fila.total_usuarios }} usuarios</div>
+                            <div class="small text-muted">Cupos diarios configurados: {{ fila.cupos_diarios }}</div>
+                        </div>
+                        <div class="balance-pill {{ balance_class }}">Balance {{ fila.balance }}</div>
+                    </div>
+                {% else %}
+                    <div class="text-center text-muted py-4">No hay solicitudes registradas.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card section-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-calendar-day"></i> Proximos cupos diarios</h5>
+                <span class="mini-badge"><i class="bi bi-clock"></i> Ventana inmediata</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 small-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Unidad</th>
+                            <th>Fecha</th>
+                            <th>Cupos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cupo in proximos_cupos_diarios %}
+                            <tr>
+                                <td>{{ cupo.unidad }}</td>
+                                <td>{{ cupo.fecha }}</td>
+                                <td><span class="badge bg-success">{{ cupo.cupos_disponibles }}</span></td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">No hay cupos diarios configurados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin_estadisticas.js') }}"></script>
+{% endblock %}
+
+

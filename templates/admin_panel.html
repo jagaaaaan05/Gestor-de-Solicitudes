@@ -1,0 +1,312 @@
+{% extends "layout.html" %}
+
+{% block title %}Panel Administrador - Gestor de Solicitudes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_panel.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        {% if error %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-triangle"></i> {{ error }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endif %}
+        <div class="admin-hero shadow-sm">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-8">
+                    <div class="hero-chip mb-3"><i class="bi bi-shield-lock"></i> Centro operativo del administrador</div>
+                    <h2 class="mb-2"><i class="bi bi-speedometer2"></i> Panel Administrativo</h2>
+                    <p class="hero-subtitle mb-0">
+                        Desde esta vista puedes seguir la operación, revisar solicitudes recientes y administrar unidades y catálogos base sin salir del mismo flujo.
+                    </p>
+                </div>
+                <div class="col-lg-4">
+                    <img class="hero-brand-logo logo-on-dark" src="{{ url_for('static', filename='img/logo-emasivo.png') }}" alt="Emasivo 10/16">
+                    <div class="hero-actions justify-content-lg-end">
+                        <button class="btn btn-light btn-round" data-bs-toggle="modal" data-bs-target="#gestionModal">
+                            <i class="bi bi-gear"></i> Unidades y catálogos
+                        </button>
+                        <a href="{{ url_for('admin.configuracion') }}" class="btn btn-outline-light btn-round">
+                            <i class="bi bi-sliders"></i> Configuración
+                        </a>
+                        <a href="{{ url_for('admin.matriz_cupos') }}" class="btn btn-outline-light btn-round">
+                            <i class="bi bi-grid-3x3-gap"></i> Matriz de Cupos
+                        </a>
+                        <a href="{{ url_for('admin.logout') }}" class="btn btn-outline-light btn-round">
+                            <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-sm-6 col-md-3">
+        <div class="card metric-card metric-accent-primary">
+            <div class="card-body">
+                <div class="metric-label">Total Solicitudes</div>
+                <div class="metric-value">{{ total_solicitudes }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card metric-card metric-accent-success">
+            <div class="card-body">
+                <div class="metric-label">Total Usuarios</div>
+                <div class="metric-value">{{ total_usuarios }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card metric-card metric-accent-warning">
+            <div class="card-body">
+                <div class="metric-label">Cupos Disponibles</div>
+                <div class="metric-value">{{ total_cupos }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <div class="card metric-card metric-accent-info">
+            <div class="card-body">
+                <div class="metric-label">Cupos Usados</div>
+                <div class="metric-value">{{ total_cupos_usados }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card action-tile shadow-sm">
+            <div class="card-body">
+                <div class="action-icon green"><i class="bi bi-building"></i></div>
+                <div class="eyebrow">Gestión central</div>
+                <h5 class="card-title mb-2">Gestión de Unidades y Catálogos</h5>
+                <p class="card-text text-muted small mb-4">Crear, editar o eliminar unidades y administrar catálogos base. La disponibilidad se gestiona desde Configuración y Matriz de Cupos.</p>
+                <button class="btn btn-success btn-round" data-bs-toggle="modal" data-bs-target="#gestionModal">
+                    <i class="bi bi-gear"></i> Gestionar
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card action-tile shadow-sm">
+            <div class="card-body text-center text-md-start">
+                <div class="action-icon blue mx-md-0 mx-auto"><i class="bi bi-file-earmark-check"></i></div>
+                <div class="eyebrow">Seguimiento</div>
+                <h5 class="card-title mb-2">Solicitudes</h5>
+                <p class="card-text text-muted small mb-4">Consulta el flujo completo y entra al detalle de cada registro.</p>
+                <a href="{{ url_for('admin.ver_solicitudes') }}" class="btn btn-primary btn-round">Ver Solicitudes</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card action-tile shadow-sm">
+            <div class="card-body text-center text-md-start">
+                <div class="action-icon teal mx-md-0 mx-auto"><i class="bi bi-pie-chart"></i></div>
+                <div class="eyebrow">Analítica</div>
+                <h5 class="card-title mb-2">Estadísticas</h5>
+                <p class="card-text text-muted small mb-4">Revisa ocupación, pendientes y comportamiento por unidad.</p>
+                <a href="{{ url_for('admin.estadisticas') }}" class="btn btn-success btn-round">Ver estadísticas</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card dashboard-card shadow-sm">
+    <div class="panel-head">
+        <div>
+            <h5 class="mb-1"><i class="bi bi-clock-history"></i> Solicitudes Recientes</h5>
+            <div class="text-muted small">Últimos registros visibles para operación y seguimiento rápido.</div>
+        </div>
+        <span class="soft-badge"><i class="bi bi-list-ul"></i> Últimas 10</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 recent-table">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Unidad</th>
+                    <th>Usuarios</th>
+                    <th>Estado</th>
+                    <th>Fecha</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if solicitudes %}
+                    {% for solicitud in solicitudes[:10] %}
+                        <tr>
+                            <td><strong>#{{ solicitud.id }}</strong></td>
+                            <td>{{ solicitud.unidad }}</td>
+                            <td><span class="badge bg-info-subtle text-info-emphasis">{{ solicitud.cantidad_usuarios or 0 }}</span></td>
+                            <td>
+                                {% if solicitud.estado == "Pendiente" %}
+                                    <span class="badge bg-warning">Pendiente</span>
+                                {% elif solicitud.estado == "Aprobada" %}
+                                    <span class="badge bg-success">Aprobada</span>
+                                {% elif solicitud.estado == "Rechazada" %}
+                                    <span class="badge bg-danger">Rechazada</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ solicitud.estado }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ solicitud.fecha.strftime('%d/%m/%Y') if solicitud.fecha and solicitud.fecha.strftime else solicitud.fecha }}</td>
+                            <td>
+                                <a href="{{ url_for('admin.ver_solicitud_detalle', solicitud_id=solicitud.id) }}" class="btn btn-xs btn-primary">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td colspan="6" class="text-center py-4 text-muted">No hay solicitudes registradas</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="gestionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-building"></i> Gestión de Unidades y Catálogos</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs gap-2 border-0" id="gestionTab" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabUnidades" type="button">Unidades</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabCatalogos" type="button">Catálogos</button></li>
+                </ul>
+                <div class="tab-content pt-3">
+                    <div class="tab-pane fade show active" id="tabUnidades">
+                        <div class="d-flex justify-content-end mb-2">
+                            <button class="btn btn-success btn-round" id="btnNuevaUnidad"><i class="bi bi-plus-circle"></i> Nueva Unidad</button>
+                        </div>
+                        <div class="table-responsive table-shell">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre</th>
+                                        <th>Descripción</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyUnidades"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="tabCatalogos">
+                        <div class="row g-3">
+                            <div class="col-lg-6">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="mb-0">Áreas</h6>
+                                    <button class="btn btn-primary btn-round btn-sm" id="btnNuevaArea"><i class="bi bi-plus-circle"></i> Nueva área</button>
+                                </div>
+                                <div class="table-responsive table-shell">
+                                    <table class="table table-hover">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>ID</th>
+                                                <th>Nombre</th>
+                                                <th>Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyAreasAdmin"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="mb-0">Actividades</h6>
+                                    <button class="btn btn-success btn-round btn-sm" id="btnNuevaActividad"><i class="bi bi-plus-circle"></i> Nueva Actividad</button>
+                                </div>
+                                <div class="table-responsive table-shell">
+                                    <table class="table table-hover">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>ID</th>
+                                                <th>Nombre</th>
+                                                <th>Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyActividadesAdmin"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="unidadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formUnidad">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="unidadModalTitle">Nueva Unidad</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="unidadId">
+                    <div class="mb-3">
+                        <label class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="unidadNombre" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Descripción</label>
+                        <textarea class="form-control" id="unidadDescripcion" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-round">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="catalogoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formCatalogo">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="catalogoModalTitle">Nuevo elemento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="catalogoTipo">
+                    <input type="hidden" id="catalogoId">
+                    <div class="mb-3">
+                        <label class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="catalogoNombre" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-round">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin_panel.js') }}"></script>
+{% endblock %}

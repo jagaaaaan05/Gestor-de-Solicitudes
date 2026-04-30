@@ -1,0 +1,108 @@
+﻿{% extends "layout.html" %}
+
+{% block title %}Matriz de Cupos - Gestor de Solicitudes{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-1"><i class="bi bi-grid-3x3-gap"></i> Matriz de Cupos</h3>
+    <div class="page-header-desc">Configura y publica una única matriz semanal (Lunes a Domingo) por área y por franja.</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.panel') }}"><i class="bi bi-arrow-left"></i> Volver al panel</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Unidad</label>
+                <select class="form-select" id="unidadSelect">
+                    {% for u in unidades_fijas %}
+                    <option value="{{ u }}">{{ u }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Semana (inicio)</label>
+                <input type="date" id="semanaInicio" class="form-control">
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button class="btn btn-outline-primary" id="btnCargar"><i class="bi bi-arrow-repeat"></i> Cargar</button>
+                <button class="btn btn-warning" id="btnGuardarBorrador"><i class="bi bi-save"></i> Guardar borrador</button>
+                <button class="btn btn-success" id="btnPublicar"><i class="bi bi-upload"></i> Publicar matriz</button>
+            </div>
+        </div>
+        <div id="estadoMatriz" class="small text-muted mt-2"></div>
+    </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <h4 class="h4 mb-1">Tope por Área (día)</h4>
+    <p class="text-muted mb-3">Tope diario por área. Sirve como techo cuando se agenda por franja.</p>
+    <div class="table-responsive mb-4">
+      <table class="table table-sm align-middle" id="tablaAreas">
+        <thead></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+
+    <h4 class="h4 mb-1">Cupos por Franja (día) - "Franja manda"</h4>
+    <p class="text-muted mb-3">Estos cupos limitan la capacidad por horario. Igual se valida el tope del área en el día.</p>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle" id="tablaFranjas">
+        <thead></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-list-check"></i> Matrices Publicadas</strong>
+    <input type="text" id="filtroMatrices" class="form-control form-control-sm" placeholder="&#128269; Buscar por semana o unidad..." style="max-width:260px">
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0" id="tablaMatricesPublicadas">
+        <thead class="table-light"><tr>
+          <th class="sortable-mp" style="cursor:pointer" data-col="0">Semana <span class="sort-icon-mp">&#8597;</span></th>
+          <th class="sortable-mp" style="cursor:pointer" data-col="1">Unidad <span class="sort-icon-mp">&#8597;</span></th>
+          <th class="sortable-mp" style="cursor:pointer" data-col="2">Publicado el <span class="sort-icon-mp">&#8597;</span></th>
+          <th>Acciones</th>
+        </tr></thead>
+        <tbody id="tbodyMatricesPublicadas">
+          <tr><td colspan="4" class="text-muted text-center p-3">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalPublicacionInconsistente" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle text-warning"></i> Inconsistencia de cupos</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">No se puede publicar porque las franjas superan el tope diario total.</p>
+        <ul class="mb-0" id="listaInconsistenciasPublicacion"></ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Entendido</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin_matriz_cupos.js') }}"></script>
+{% endblock %}
+
+

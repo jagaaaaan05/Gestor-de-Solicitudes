@@ -1,0 +1,185 @@
+﻿.stats-hero {
+    background:
+        radial-gradient(circle at top right, rgba(255,255,255,0.32), transparent 30%),
+        linear-gradient(135deg, #133c73 0%, #1e6f9f 55%, #2f9e78 100%);
+    border-radius: 24px;
+    color: #fff;
+    padding: 2rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.stats-hero::after {
+    content: "";
+    position: absolute;
+    inset: auto -40px -50px auto;
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+}
+
+.stats-subtitle {
+    color: rgba(255,255,255,0.82);
+    max-width: 680px;
+}
+
+.stats-kpi {
+    border-radius: 22px;
+    overflow: hidden;
+    min-height: 150px;
+    position: relative;
+}
+
+.stats-kpi .card-body {
+    padding: 1.4rem;
+}
+
+.stats-kpi .icon-shell {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.18);
+    font-size: 1.2rem;
+}
+
+.stats-kpi h3 {
+    font-size: 2rem;
+    margin: 0.7rem 0 0.15rem;
+}
+
+.stats-kpi small {
+    opacity: 0.88;
+}
+
+.stats-kpi-primary { background: linear-gradient(135deg, #174ea6, #2f6fe4); color: #fff; }
+.stats-kpi-emerald { background: linear-gradient(135deg, #0f766e, #16a34a); color: #fff; }
+.stats-kpi-amber { background: linear-gradient(135deg, #c96c00, #f59e0b); color: #fff; }
+.stats-kpi-slate { background: linear-gradient(135deg, #334155, #0f172a); color: #fff; }
+.stats-kpi-rose { background: linear-gradient(135deg, #b42318, #e85d75); color: #fff; }
+.stats-kpi-sky { background: linear-gradient(135deg, #0f5fa8, #36a2eb); color: #fff; }
+
+.section-card {
+    border-radius: 22px;
+    overflow: hidden;
+}
+
+.section-card .card-header {
+    padding: 1rem 1.25rem;
+}
+
+.soft-panel {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.state-chip {
+    border-radius: 18px;
+    padding: 1rem;
+    text-align: center;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    background: #fff;
+}
+
+.state-chip .value {
+    font-size: 1.85rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.top-unit-card {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 18px;
+    padding: 1rem;
+    background: #fff;
+}
+
+.meter-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: #e7eef8;
+    overflow: hidden;
+}
+
+.meter-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    width: 0;
+    transition: width 400ms ease;
+}
+
+.meter-fill.success { background: linear-gradient(90deg, #16a34a, #22c55e); }
+.meter-fill.warning { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.meter-fill.danger { background: linear-gradient(90deg, #dc2626, #ef4444); }
+
+.unit-table td,
+.unit-table th,
+.date-table td,
+.date-table th,
+.small-table td,
+.small-table th {
+    vertical-align: middle;
+}
+
+.unit-name {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.unit-name small {
+    color: #64748b;
+}
+
+.mini-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.65rem;
+    border-radius: 999px;
+    background: #eef5ff;
+    color: #18406b;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.timeline-row {
+    display: grid;
+    grid-template-columns: 90px 1fr auto;
+    gap: 0.9rem;
+    align-items: center;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.timeline-row:last-child {
+    border-bottom: none;
+}
+
+.timeline-date {
+    font-weight: 700;
+    color: #18406b;
+}
+
+.balance-pill {
+    padding: 0.45rem 0.75rem;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.balance-pill.good { background: #dcfce7; color: #166534; }
+.balance-pill.warn { background: #fef3c7; color: #92400e; }
+.balance-pill.bad { background: #fee2e2; color: #b91c1c; }
+
+@media (max-width: 992px) {
+    .timeline-row {
+        grid-template-columns: 1fr;
+    }
+}
+

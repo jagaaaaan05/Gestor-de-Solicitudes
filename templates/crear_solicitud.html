@@ -1,0 +1,368 @@
+{% extends "layout.html" %}
+
+{% block title %}Nueva Solicitud - Gestor de Solicitudes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/crear_solicitud.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="solicitud-hero shadow-sm">
+            <div class="hero-kicker"><i class="bi bi-link-45deg"></i> Formulario conectado con gestion de cupos</div>
+            <h2 class="mb-2">Registrar una solicitud de forma clara y rápida</h2>
+            <p class="hero-subtitle mb-0">
+                Este formulario usa la misma configuración operativa que administra el equipo interno en Emasivo 10/16. Así evitamos errores y todo queda alineado con la operación real.
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="solicitud-shell">
+    <div>
+        <div class="card form-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0"><i class="bi bi-plus-circle"></i> Nueva Solicitud</h4>
+                <span class="tag-soft"><i class="bi bi-shield-check"></i> Validación por cupos y catálogos</span>
+            </div>
+            <div class="card-body p-4 p-lg-4">
+                {% if error %}
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-triangle"></i> {{ error }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endif %}
+
+                <div id="actionErrorPanel" class="action-error-panel d-none mb-3" role="alert" aria-live="assertive">
+                    <div class="action-error-head">
+                        <i class="bi bi-x-octagon"></i>
+                        <strong id="actionErrorTitle">No se pudo completar la acción</strong>
+                    </div>
+                    <div id="actionErrorMessage" class="action-error-message"></div>
+                </div>
+
+                <div id="windowStatusPanel" class="window-status-panel {{ 'is-open' if solicitud_window_enabled else 'is-closed' }} mb-4" role="status" aria-live="polite" data-window-open="{{ '1' if solicitud_window_enabled else '0' }}">
+                    <div class="window-status-head">
+                        <h5 class="mb-0"><i class="bi bi-clock-history"></i> Estado de ventana de cupos</h5>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge {{ 'text-bg-success' if solicitud_window_enabled else 'text-bg-danger' }}">
+                                {{ 'Abierta' if solicitud_window_enabled else 'Cerrada' }}
+                            </span>
+                            <button type="button" id="toggleWindowStatusDetails" class="btn btn-sm btn-outline-secondary d-none" aria-expanded="false">
+                                Ver detalle
+                            </button>
+                        </div>
+                    </div>
+                    <p class="window-status-text mb-0">
+                        <strong>Disponibilidad actual:</strong>
+                        {{ solicitud_window_summary or 'No disponible' }}
+                    </p>
+                    <div id="windowStatusDetails" class="window-status-details">
+                        {% if not solicitud_window_enabled %}
+                            <p class="window-status-note mb-0">
+                                Fuera de esta ventana no se pueden registrar solicitudes, salvo excepcion de ADMIN_MASTER.
+                            </p>
+                        {% else %}
+                            <p class="window-status-note is-open-note mb-0">
+                                Puedes registrar solicitudes mientras se mantenga abierta esta ventana.
+                            </p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="form-progress-panel mb-4" role="status" aria-live="polite">
+                    <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                        <strong class="mb-0">Progreso del formulario</strong>
+                        <span id="formProgressText" class="small text-muted">0 de 4 secciones completas</span>
+                    </div>
+                    <div class="progress form-progress-track" aria-hidden="true">
+                        <div id="formProgressBar" class="progress-bar bg-success" role="progressbar" style="width: 0%;" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                    </div>
+                </div>
+
+                <form method="POST" enctype="multipart/form-data" id="formSolicitud" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div id="sectionDatosBase" class="form-section mb-4 form-section-track">
+                        <div class="section-head">
+                            <div>
+                                <h5><i class="bi bi-diagram-3"></i> Datos base</h5>
+                                <div class="section-note">Selecciona los catalogos que ya administra el panel.</div>
+                            </div>
+                            <span id="statusDatosBase" class="section-status-pill is-pending">Pendiente</span>
+                            <span class="tag-soft"><i class="bi bi-building"></i> Sin texto libre critico</span>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="unidad" class="form-label">Unidad</label>
+                                <select class="form-select" id="unidad" name="unidad" required>
+                                    <option value="">Seleccione una unidad...</option>
+                                    {% for unidad in unidades %}
+                                        <option value="{{ unidad.nombre }}" {% if form_data.get('unidad') == unidad.nombre %}selected{% endif %}>{{ unidad.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="area" class="form-label">Area</label>
+                                <select class="form-select" id="area" name="area" required>
+                                    <option value="">Seleccione un area...</option>
+                                    {% for area in areas %}
+                                        <option value="{{ area.nombre }}" {% if form_data.get('area') == area.nombre %}selected{% endif %}>{{ area.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="actividad" class="form-label">Actividad</label>
+                                <select class="form-select" id="actividad" name="actividad" required>
+                                    <option value="">Seleccione una actividad...</option>
+                                    {% for actividad in actividades %}
+                                        <option value="{{ actividad.nombre }}" {% if form_data.get('actividad') == actividad.nombre %}selected{% endif %}>{{ actividad.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="lugar" class="form-label">Lugar</label>
+                                <select class="form-select" id="lugar" name="lugar" required>
+                                    <option value="">Seleccione un lugar...</option>
+                                    {% for lugar in lugares %}
+                                        <option value="{{ lugar.nombre }}" {% if form_data.get('lugar') == lugar.nombre %}selected{% endif %}>{{ lugar.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sectionPlaneacion" class="form-section mb-4 form-section-track">
+                        <div class="section-head">
+                            <div>
+                                <h5><i class="bi bi-calendar-event"></i> Planeacion</h5>
+                                <div class="section-note">La disponibilidad cambia segun unidad, fecha y cupos configurados.</div>
+                            </div>
+                            <span id="statusPlaneacion" class="section-status-pill is-pending">Pendiente</span>
+                            <span class="tag-soft"><i class="bi bi-clock-history"></i> Prioriza cupos diarios</span>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="fecha_actividad" class="form-label">Fecha de la actividad</label>
+                                <input type="date" class="form-control" id="fecha_actividad" name="fecha_actividad" value="{{ form_data.get('fecha_actividad', '') }}" required>
+                                {% if next_week_start and next_week_end %}
+                                    <small class="form-text text-muted d-block mt-2">
+                                        Solo se permiten solicitudes para la proxima semana: {{ next_week_start[8:10] }}/{{ next_week_start[5:7] }}/{{ next_week_start[0:4] }} al {{ next_week_end[8:10] }}/{{ next_week_end[5:7] }}/{{ next_week_end[0:4] }}.
+                                    </small>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="franja" class="form-label">Franja horaria</label>
+                                <select class="form-select" id="franja" name="franja" required>
+                                    <option value="">Seleccione una franja...</option>
+                                    {% for franja in franjas %}
+                                        {% set valor_franja = franja.label ~ '|' ~ franja.horario %}
+                                        <option value="{{ valor_franja }}" {% if form_data.get('franja') == valor_franja %}selected{% endif %}>
+                                            {{ franja.label }} ({{ franja.hora_inicio }} - {{ franja.hora_fin }})
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="usuario_creador" class="form-label">Solicitante</label>
+                                <input type="text" class="form-control" id="usuario_creador" name="usuario_creador" value="{{ form_data.get('usuario_creador', '') }}" placeholder="Nombre de quien solicita">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sectionTipo" class="form-section mb-4 form-section-track">
+                        <div class="section-head">
+                            <div>
+                                <h5><i class="bi bi-ui-checks-grid"></i> Tipo de solicitud</h5>
+                                <div class="section-note">Selecciona si cargará archivo o solicitará cupos generales por cantidad.</div>
+                            </div>
+                            <span id="statusTipo" class="section-status-pill is-pending">Pendiente</span>
+                        </div>
+
+                        <div class="mb-2">
+                            <select class="form-select" id="modo_solicitud" name="modo_solicitud" required>
+                                <option value="archivo" {% if form_data.get('modo_solicitud', 'archivo') == 'archivo' %}selected{% endif %}>Archivo de usuarios</option>
+                                <option value="general" {% if form_data.get('modo_solicitud') == 'general' %}selected{% endif %}>Solicitud de cupos general</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="seccionArchivo" class="form-section mb-4 form-section-track">
+                        <div class="section-head">
+                            <div>
+                                <h5><i class="bi bi-file-earmark-excel"></i> Archivo de usuarios</h5>
+                                <div class="section-note">La cantidad final a reservar se calcula con el contenido real del Excel.</div>
+                            </div>
+                            <span id="statusDetalleArchivo" class="section-status-pill is-pending">Pendiente</span>
+                            <div class="d-flex gap-2 align-items-center">
+                                <span class="tag-soft"><i class="bi bi-table"></i> Formato .xlsx o .xls</span>
+                                <a href="{{ url_for('solicitud.descargar_plantilla_excel') }}" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-download"></i> Descargar plantilla
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="upload-box mb-3">
+                            <label for="archivo_excel" class="form-label">Excel de usuarios</label>
+                            <input type="file" class="form-control form-control-lg" id="archivo_excel" name="archivo_excel" accept=".xlsx,.xls" required>
+                            <small class="form-text text-muted d-block mt-2">
+                                Debe incluir las columnas: <strong>Codigo</strong>, <strong>Cedula</strong>, <strong>Fecha Inoperabilidad (opcional)</strong> y <strong>Unidad</strong>.
+                            </small>
+                        </div>
+
+                        <div class="alert alert-info mb-0">
+                            Si la fecha tiene cupos diarios configurados, se consumen primero esos cupos. Si no existen, el sistema utiliza los cupos generales de la unidad.
+                        </div>
+                    </div>
+
+                    <div id="seccionManual" class="form-section mb-4 form-section-track d-none">
+                        <div class="section-head">
+                            <div>
+                                <h5><i class="bi bi-people"></i> Solicitud general por cantidad</h5>
+                                <div class="section-note">Indica cuántos trabajadores se capacitarán, sin detallar cuáles son.</div>
+                            </div>
+                            <span id="statusDetalleGeneral" class="section-status-pill is-pending">Pendiente</span>
+                        </div>
+
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-6">
+                                <label for="cantidad_general" class="form-label">Cantidad de trabajadores</label>
+                                <input
+                                    type="number"
+                                    class="form-control form-control-lg"
+                                    id="cantidad_general"
+                                    name="cantidad_general"
+                                    min="1"
+                                    step="1"
+                                    value="{{ form_data.get('cantidad_general', '') }}"
+                                    placeholder="Ejemplo: 12">
+                                <div id="cantidadGeneralHint" class="form-text mt-2 text-muted">
+                                    Selecciona unidad, fecha, area y franja para ver el maximo disponible.
+                                </div>
+                                <div id="cantidadGeneralError" class="invalid-feedback d-block d-none"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="alert alert-info mb-0">
+                                    La cantidad solicitada se valida contra los cupos habilitados para el día y la franja seleccionada.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="solicitudResumen" class="solicitud-resumen d-none mb-3" role="complementary" aria-label="Resumen de la solicitud">
+                        <div class="solicitud-resumen-head">
+                            <i class="bi bi-clipboard-check"></i>
+                            <strong>Resumen antes de registrar</strong>
+                        </div>
+                        <div class="solicitud-resumen-grid">
+                            <div class="resumen-item">
+                                <span class="resumen-label">Unidad</span>
+                                <span id="resumenUnidad" class="resumen-value">—</span>
+                            </div>
+                            <div class="resumen-item">
+                                <span class="resumen-label">Área</span>
+                                <span id="resumenArea" class="resumen-value">—</span>
+                            </div>
+                            <div class="resumen-item">
+                                <span class="resumen-label">Fecha</span>
+                                <span id="resumenFecha" class="resumen-value">—</span>
+                            </div>
+                            <div class="resumen-item">
+                                <span class="resumen-label">Franja</span>
+                                <span id="resumenFranja" class="resumen-value">—</span>
+                            </div>
+                            <div class="resumen-item">
+                                <span class="resumen-label">Tipo</span>
+                                <span id="resumenTipo" class="resumen-value">—</span>
+                            </div>
+                            <div class="resumen-item">
+                                <span class="resumen-label">Cantidad / Archivo</span>
+                                <span id="resumenDetalle" class="resumen-value">—</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-sm-flex justify-content-sm-end">
+                        <a href="{{ url_for('main.welcome') }}" class="btn btn-outline-secondary btn-lg">
+                            <i class="bi bi-x-lg"></i> Cancelar
+                        </a>
+                        <button type="submit" id="btnSubmitSolicitud" class="btn btn-success btn-lg" {% if can_submit is defined and not can_submit %}disabled{% endif %}>
+                            <i class="bi bi-check-lg"></i> Registrar Solicitud
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="side-stack">
+        <div class="card side-card shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h5 class="card-title mb-1"><i class="bi bi-speedometer2"></i> Disponibilidad</h5>
+                        <p class="text-muted small mb-0">Consulta en vivo los cupos disponibles por unidad, área y franja.</p>
+                    </div>
+                    <span class="tag-soft"><i class="bi bi-wifi"></i> En tiempo real</span>
+                </div>
+                <div id="estadoDisponibilidad" class="availability-shell">
+                    <div class="text-muted">Aun no se ha consultado disponibilidad.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card side-card shadow-sm">
+            <div class="card-body">
+                <h6 class="mb-3"><i class="bi bi-link-45deg"></i> ¿Qué se sincroniza con administración?</h6>
+                <div class="info-list">
+                    <div class="info-item">
+                        <i class="bi bi-building"></i>
+                        <div>
+                            <strong>Unidades sincronizadas</strong>
+                            <div class="small text-muted">Solo aparecen unidades creadas desde el panel admin.</div>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <i class="bi bi-calendar2-week"></i>
+                        <div>
+                            <strong>Prioridad diaria</strong>
+                            <div class="small text-muted">Si existe cupo por fecha, esa configuracion manda sobre la general.</div>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <i class="bi bi-ticket-perforated"></i>
+                        <div>
+                            <strong>Consumo real</strong>
+                            <div class="small text-muted">El Excel define cuántos cupos se reservan realmente.</div>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <i class="bi bi-shield-check"></i>
+                        <div>
+                            <strong>Menos errores manuales</strong>
+                            <div class="small text-muted">Area, actividad, lugar y franja salen del mismo catalogo operativo.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div
+    id="crearSolicitudConfig"
+    class="d-none"
+    data-can-submit="{{ '1' if (can_submit is not defined or can_submit) else '0' }}"
+    data-next-week-start="{{ next_week_start or '' }}"
+    data-next-week-end="{{ next_week_end or '' }}">
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/crear_solicitud.js') }}"></script>
+{% endblock %}

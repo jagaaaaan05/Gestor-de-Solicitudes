@@ -1,0 +1,198 @@
+{% extends "layout.html" %}
+
+{% block title %}Menú Principal - Gestor de Solicitudes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/menu.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set has_star = '*' in permissions %}
+{% set is_admin_view = has_star or 'admin.view' in permissions or 'admin.panel.view' in permissions %}
+{% set can_create = has_star or 'solicitud.create' in permissions %}
+{% set can_view_solicitudes = can_create or has_star or 'solicitud.view' in permissions %}
+{% set can_estadisticas = has_star or 'estadistica.view' in permissions or is_admin_view %}
+{% set can_config = has_star or 'config.view' in permissions or is_admin_view %}
+{% set can_matriz = has_star or 'matriz.view' in permissions or is_admin_view %}
+{% set access_summary = 'Tienes acceso a módulos administrativos, consulta operativa y herramientas de configuración.' if is_admin_view else 'Tienes acceso a la creación y seguimiento de solicitudes según los permisos asignados a tu cuenta.' %}
+
+<div class="row justify-content-center">
+<div class="col-xl-10">
+
+    <!-- Encabezado de bienvenida -->
+    <div class="menu-header shadow-sm">
+        <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
+            <div>
+                <div class="menu-kicker"><i class="bi bi-buildings"></i> Portal corporativo</div>
+                <div class="menu-greeting"><i class="bi bi-hand-index-thumb"></i> Bienvenido de vuelta,</div>
+                <div class="menu-title">{{ auth_user }}</div>
+                <div class="mt-1 d-flex flex-wrap">
+                    {% for role in roles %}
+                        {% if role is mapping %}
+                            <span class="role-badge">
+                                <i class="bi bi-shield-fill-check"></i>
+                                {{ role.nombre or role.codigo }}
+                            </span>
+                        {% else %}
+                            <span class="role-badge"><i class="bi bi-shield-fill-check"></i> {{ role }}</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="role-badge">
+                            <i class="bi bi-person-check-fill"></i>
+                            {{ 'Administrador' if auth_kind == 'admin' else 'Usuario' }}
+                        </span>
+                    {% endfor %}
+                </div>
+                <div class="menu-summary">
+                    {{ access_summary }} Usa este menú como punto central para ingresar solo a las funciones habilitadas para tu perfil.
+                </div>
+            </div>
+            <div class="pt-1">
+                <a href="{{ url_for('auth.logout') }}" class="logout-btn">
+                    <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-2">
+        <div class="col-lg-7">
+            <div class="card menu-info-card">
+                <div class="card-body">
+                    <div class="menu-info-title"><i class="bi bi-compass"></i> Centro de navegación</div>
+                    <p class="menu-info-text">Cada acceso rápido abre únicamente módulos compatibles con tus permisos actuales. Si falta una opción, la cuenta no tiene ese permiso asignado.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card menu-info-card">
+                <div class="card-body">
+                    <div class="menu-info-title"><i class="bi bi-shield-check"></i> Sesión segura</div>
+                    <p class="menu-info-text">Tu sesión aplica controles de seguridad y cierre manual desde este menú cuando termines de trabajar.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarjetas de acceso rápido -->
+
+    {% if is_admin_view %}
+    <div class="section-label">Administración</div>
+    <div class="row g-3">
+
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('admin.panel') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-blue"><i class="bi bi-speedometer2"></i></div>
+                    <div class="menu-card-label">Panel de administración</div>
+                    <p class="menu-card-desc">Vista global del sistema: resumen de solicitudes, ciclo activo y métricas.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('admin.ver_solicitudes') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-indigo"><i class="bi bi-clipboard2-data"></i></div>
+                    <div class="menu-card-label">Gestionar solicitudes</div>
+                    <p class="menu-card-desc">Revisa, aprueba o rechaza solicitudes enviadas por los usuarios.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+
+        {% if can_matriz %}
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('admin.matriz_cupos') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-orange"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+                    <div class="menu-card-label">Matriz de cupos</div>
+                    <p class="menu-card-desc">Configura la disponibilidad semanal vigente por unidad, área y franja horaria.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+        {% endif %}
+
+        {% if can_estadisticas %}
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('admin.estadisticas') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-violet"><i class="bi bi-bar-chart-line-fill"></i></div>
+                    <div class="menu-card-label">Estadísticas</div>
+                    <p class="menu-card-desc">Analiza indicadores operativos, tendencias y reportes del ciclo semanal.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+        {% endif %}
+
+        {% if can_config %}
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('admin.configuracion') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-slate"><i class="bi bi-gear-wide-connected"></i></div>
+                    <div class="menu-card-label">Configuración</div>
+                    <p class="menu-card-desc">Gestiona roles, permisos, lugares, franjas y parámetros del sistema.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+        {% endif %}
+
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('admin.auditoria') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-rose"><i class="bi bi-journal-text"></i></div>
+                    <div class="menu-card-label">Auditoría</div>
+                    <p class="menu-card-desc">Registro de cambios administrativos y trazabilidad de operaciones.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+
+    </div>
+    {% endif %}
+
+    {% if can_view_solicitudes %}
+    <div class="section-label">Solicitudes</div>
+    <div class="row g-3">
+
+        {% if can_create %}
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('solicitud.crear_solicitud') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-green"><i class="bi bi-plus-circle-fill"></i></div>
+                    <div class="menu-card-label">Crear solicitud</div>
+                    <p class="menu-card-desc">Registra una nueva solicitud de cupo para el ciclo semanal en curso.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+        {% endif %}
+
+        <div class="col-sm-6 col-lg-4">
+            <a href="{{ url_for('solicitud.mis_solicitudes') }}" class="menu-card card position-relative">
+                <div class="card-body">
+                    <div class="menu-icon icon-teal"><i class="bi bi-card-list"></i></div>
+                    <div class="menu-card-label">Mis solicitudes</div>
+                    <p class="menu-card-desc">Consulta el estado y detalle de las solicitudes que has registrado.</p>
+                    <span class="menu-card-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+                </div>
+            </a>
+        </div>
+
+    </div>
+    {% endif %}
+
+    {% if not is_admin_view and not can_create and not can_view_solicitudes %}
+    <div class="alert alert-warning mt-4">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        Tu cuenta no tiene permisos asignados todavía. Contacta al administrador del sistema.
+    </div>
+    {% endif %}
+
+</div>
+</div>
+{% endblock %}
