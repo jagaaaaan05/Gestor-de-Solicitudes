@@ -1,0 +1,193 @@
+{% extends "layout.html" %}
+
+{% block title %}Detalle de Solicitud #{{ solicitud.id }} - Gestor de Solicitudes{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        {% if error %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-triangle"></i> {{ error }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endif %}
+        <h2>
+            <i class="bi bi-file-earmark-text"></i> Solicitud #{{ solicitud.id }}
+        </h2>
+    </div>
+</div>
+
+<!-- Información de la Solicitud -->
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-info-circle"></i> Información General
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Unidad</label>
+                        <p class="mb-0"><strong>{{ solicitud.unidad }}</strong></p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Área</label>
+                        <p class="mb-0"><strong>{{ solicitud.area }}</strong></p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Actividad</label>
+                        <p class="mb-0"><strong>{{ solicitud.actividad }}</strong></p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Lugar</label>
+                        <p class="mb-0"><strong>{{ solicitud.lugar }}</strong></p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Jornada</label>
+                        <p class="mb-0"><strong>{{ solicitud.jornada }}</strong></p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Horario</label>
+                        <p class="mb-0"><strong>{{ solicitud.horario }}</strong></p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Fecha de la actividad</label>
+                        <p class="mb-0">
+                            <strong>
+                                {% if solicitud.fecha_actividad %}
+                                    {{ solicitud.fecha_actividad.strftime('%d/%m/%Y') if solicitud.fecha_actividad.strftime else solicitud.fecha_actividad }}
+                                {% endif %}
+                            </strong>
+                        </p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Fecha de Registro</label>
+                        <p class="mb-0">
+                            <strong>
+                                {% if solicitud.fecha %}
+                                    {{ solicitud.fecha.strftime('%d/%m/%Y %H:%M') if solicitud.fecha.strftime else solicitud.fecha }}
+                                {% endif %}
+                            </strong>
+                        </p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Usuario Creador</label>
+                        <p class="mb-0"><strong>{{ solicitud.usuario_creador or "No especificado" }}</strong></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Usuarios Registrados -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-people"></i> Usuarios Registrados ({{ usuarios | length }})
+                </h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Nombre</th>
+                            <th>Documento</th>
+                            <th>Correo</th>
+                            <th>Unidad</th>
+                            <th>Fecha Registro</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if usuarios %}
+                            {% for usuario in usuarios %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td>{{ usuario.nombre }}</td>
+                                    <td>{{ usuario.documento }}</td>
+                                    <td><small>{{ usuario.correo }}</small></td>
+                                    <td>{{ usuario.unidad or "-" }}</td>
+                                    <td>
+                                        <small>
+                                            {% if usuario.fecha_registro %}
+                                                {{ usuario.fecha_registro }}
+                                            {% endif %}
+                                        </small>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">
+                                    No hay usuarios registrados
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Panel Lateral -->
+    <div class="col-lg-4">
+        <!-- Estado y Acciones -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-gear"></i> Acciones
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('admin.actualizar_solicitud_estado', solicitud_id=solicitud.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="estado" class="form-label">Estado</label>
+                        <select class="form-select" id="estado" name="estado" required>
+                            <option value="Pendiente" {% if solicitud.estado == "Pendiente" %}selected{% endif %}>Pendiente</option>
+                            <option value="Aprobada" {% if solicitud.estado == "Aprobada" %}selected{% endif %}>Aprobada</option>
+                            <option value="Rechazada" {% if solicitud.estado == "Rechazada" %}selected{% endif %}>Rechazada</option>
+                            <option value="Completada" {% if solicitud.estado == "Completada" %}selected{% endif %}>Completada</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-check-lg"></i> Actualizar Estado
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Resumen -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-bar-chart"></i> Resumen
+                </h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <strong>Total Usuarios:</strong>
+                        <span class="float-end badge bg-primary">{{ usuarios | length }}</span>
+                    </li>
+                    <li class="mb-3">
+                        <strong>Estado Actual:</strong>
+                        <span class="float-end badge bg-info">{{ solicitud.estado }}</span>
+                    </li>
+                    <li>
+                        <strong>ID Solicitud:</strong>
+                        <span class="float-end text-monospace">#{{ solicitud.id }}</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-4">
+    <a href="{{ url_for('admin.ver_solicitudes') }}" class="btn btn-secondary">
+        <i class="bi bi-arrow-left"></i> Volver
+    </a>
+</div>
+{% endblock %}

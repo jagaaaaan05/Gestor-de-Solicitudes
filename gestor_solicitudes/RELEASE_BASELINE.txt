@@ -1,0 +1,3 @@
+release_tag=v1.0-stable-20260413_145409
+generated_at=2026-04-13T14:54:09.742992
+baseline_json=c:\dev\gestor_solicitudes\logs\release_baseline_20260413_145409.json

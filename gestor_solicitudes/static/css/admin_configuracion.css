@@ -1,0 +1,182 @@
+/* Matriz de Roles y Permisos - Diseño Mejorado */
+.rbac-matrix-wrap {
+  max-height: 600px;
+  overflow: auto;
+  border: 1px solid #e0e6f2;
+  border-radius: 6px;
+  background: #fff;
+}
+
+#tablaMatrizPermisos {
+  min-width: 1000px;
+}
+
+/* Headers - Módulos */
+#tablaMatrizPermisos thead .rbac-module-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #fff;
+  font-weight: 700;
+  border-bottom: 2px solid #1d4ed8;
+  text-align: center;
+  padding: 12px 8px !important;
+  font-size: 0.85rem;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+/* Headers - Acciones */
+#tablaMatrizPermisos thead .rbac-perm-head {
+  position: sticky;
+  top: 52px;
+  z-index: 5;
+  background: #f0f7ff;
+  border-bottom: 2px solid #d4e4f7;
+  padding: 8px 4px !important;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+#tablaMatrizPermisos tbody tr:nth-child(odd) {
+  background: #ffffff;
+}
+
+#tablaMatrizPermisos tbody tr:nth-child(even) {
+  background: #f8fbff;
+}
+
+#tablaMatrizPermisos tbody tr:hover {
+  background: #eff6ff;
+  transition: background 0.2s ease;
+}
+
+.rbac-role-cell {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: #ffffff;
+  border-right: 3px solid #2563eb;
+  vertical-align: middle;
+  min-width: 240px;
+  padding: 12px 12px !important;
+}
+
+#tablaMatrizPermisos tbody tr:hover .rbac-role-cell {
+  background: #eff6ff;
+}
+
+.rbac-save-cell {
+  position: sticky;
+  right: 0;
+  z-index: 4;
+  background: #fff;
+  border-left: 3px solid #2563eb;
+  vertical-align: middle;
+  min-width: 70px;
+  padding: 8px 4px !important;
+}
+
+.rbac-perm-label {
+  font-size: 0.70rem;
+  line-height: 1.2;
+  min-width: 70px;
+  text-align: center;
+  white-space: normal;
+  border-radius: 6px;
+  padding: 5px 3px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+.rbac-perm-view .rbac-perm-label { 
+  background: #d1fae5; 
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.rbac-perm-create .rbac-perm-label { 
+  background: #dbeafe; 
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.rbac-perm-edit .rbac-perm-label { 
+  background: #fef3c7; 
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.rbac-perm-delete .rbac-perm-label { 
+  background: #fee2e2; 
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.rbac-perm-other .rbac-perm-label { 
+  background: #f3e8ff; 
+  color: #6b21a8;
+  border: 1px solid #e9d5ff;
+}
+
+.rbac-role-code {
+  font-size: 0.70rem;
+  background: #192f6a;
+  color: #fff;
+  border-radius: 999px;
+  display: inline-block;
+  padding: 3px 10px;
+  margin-top: 3px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.rbac-role-count {
+  font-size: 0.70rem;
+  background: #dbeafe;
+  color: #1e40af;
+  border-radius: 999px;
+  display: inline-block;
+  padding: 3px 10px;
+  margin-top: 5px;
+  font-weight: 500;
+  border: 1px solid #bfdbfe;
+}
+
+#tablaMatrizPermisos .mx-perm {
+  width: 1.2rem;
+  height: 1.2rem;
+  cursor: pointer;
+  accent-color: #2563eb;
+  transition: transform 0.15s;
+}
+
+#tablaMatrizPermisos .mx-perm:hover {
+  transform: scale(1.15);
+}
+
+#tablaMatrizPermisos .mx-perm:checked {
+  box-shadow: 0 0 0 3px #bfdbfe;
+}
+
+/* Botón guardar rol */
+#matrizBody .btn-guardar-rol {
+  padding: 4px 6px !important;
+  font-size: 0.75rem;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+#matrizBody .btn-guardar-rol:disabled {
+  opacity: 0.4;
+}
+
+#matrizBody .btn-guardar-rol:not(:disabled) {
+  animation: pulse-save 2s infinite;
+}
+
+@keyframes pulse-save {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
