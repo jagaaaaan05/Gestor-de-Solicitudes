@@ -16,6 +16,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unixodbc unixodbc-dev build-essential
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -49,6 +54,24 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run JS tests
+      - name: Discover JS tests
+        id: js_tests
         run: |
-          node --test static/js/admin_configuracion.test.js static/js/admin_matriz_cupos.test.js
+          TEST_FILES=$(find static/js -maxdepth 1 -name "*.test.js" -type f | sort | tr '\n' ' ')
+          if [ -z "$TEST_FILES" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "No JS tests found under static/js. Skipping javascript-tests job gracefully."
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "files=$TEST_FILES" >> "$GITHUB_OUTPUT"
+            echo "Discovered JS tests: $TEST_FILES"
+          fi
+
+      - name: Run JS tests
+        if: steps.js_tests.outputs.found == 'true'
+        run: |
+          node --test ${{ steps.js_tests.outputs.files }}
+
+      - name: Skip notice
+        if: steps.js_tests.outputs.found != 'true'
+        run: echo "No JavaScript tests to execute in this commit."
