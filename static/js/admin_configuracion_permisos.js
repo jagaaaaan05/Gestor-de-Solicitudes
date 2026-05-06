@@ -4,7 +4,7 @@
 // =============================================================================
 
 // Usar funciones centralizadas desde admin_configuracion_base.js
-const { byId, escapeHtml, getCsrfToken, showUiError, fetchJson } = window.AdminConfigCommon;
+const { byId, escapeHtml, showUiError, fetchJson } = window.AdminConfigCommon;
 
 let permisos = [];
 
@@ -15,7 +15,7 @@ function renderPermisos() {
   if (!tbody) return;
 
   if (!permisos.length) {
-    tbody.innerHTML = '<tr><td colspan="4" class="text-muted p-3 text-center">Sin permisos disponibles</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="3" class="text-muted p-3 text-center">Sin permisos disponibles</td></tr>';
     return;
   }
 
@@ -29,23 +29,17 @@ function renderPermisos() {
       rows.push(`
         <tr>
           <td>${modNombre}</td>
-          <td colspan="3" class="text-muted">Sin permisos</td>
+          <td colspan="2" class="text-muted">Sin permisos</td>
         </tr>
       `);
     } else {
       permList.forEach((perm, idx) => {
-        const badgeColor = {
-          'view': 'bg-light',
-          'create': 'bg-info bg-opacity-10',
-          'edit': 'bg-warning bg-opacity-10',
-          'delete': 'bg-danger bg-opacity-10'
-        }[perm.accion] || 'bg-light';
+        const permisoLabel = `${escapeHtml(perm.codigo || '-')}${perm.accion ? ` (${escapeHtml(perm.accion)})` : ''}`;
 
         rows.push(`
           <tr>
             ${idx === 0 ? `<td rowspan="${permList.length}">${modNombre}</td>` : ''}
-            <td><code>${escapeHtml(perm.codigo || '-')}</code></td>
-            <td><span class="badge ${badgeColor}">${escapeHtml(perm.accion)}</span></td>
+            <td><code>${permisoLabel}</code></td>
             <td>${escapeHtml(perm.descripcion || '-')}</td>
           </tr>
         `);

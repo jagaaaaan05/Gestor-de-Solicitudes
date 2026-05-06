@@ -80,7 +80,7 @@ function _updateRoleCounter(rolId) {
   }
 }
 
-function renderMatrizPermisos() {
+function cargarMatrizPermisos() {
   const filtro = (byId('filtroRoles')?.value || '').toLowerCase();
   const filtroAccion = (byId('filtroAccionPermiso')?.value || 'all').toLowerCase();
   const thead = byId('matrizHead');
@@ -173,6 +173,11 @@ function renderMatrizPermisos() {
   });
 }
 
+function renderMatrizPermisos() {
+  // FIX: [Bug 2] Keep legacy renderer alias while the canonical function is cargarMatrizPermisos.
+  cargarMatrizPermisos();
+}
+
 window.guardarPermisosRol = async function(rolId) {
   const rol = roles.find(r => r.id === rolId);
   if (!rol) return;
@@ -248,7 +253,7 @@ async function cargarDatos() {
     roles = rolesData.data || [];
     permisos = permisosData.data || [];
 
-    renderMatrizPermisos();
+    cargarMatrizPermisos();
   } catch (e) {
     showUiError('Error cargando datos', e.message);
   }
@@ -312,10 +317,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Attach filter handlers
   if (byId('filtroRoles')) {
-    byId('filtroRoles').addEventListener('input', renderMatrizPermisos);
+    byId('filtroRoles').addEventListener('input', cargarMatrizPermisos);
   }
   if (byId('filtroAccionPermiso')) {
-    byId('filtroAccionPermiso').addEventListener('change', renderMatrizPermisos);
+    byId('filtroAccionPermiso').addEventListener('change', cargarMatrizPermisos);
   }
 
   // Button handler
