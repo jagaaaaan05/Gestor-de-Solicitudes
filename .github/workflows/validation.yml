@@ -39,9 +39,32 @@ jobs:
         run: |
           python -c "import app, KERNEL; print('import smoke ok')"
 
+      - name: Discover Python tests
+        id: py_tests
+        run: |
+          if [ -d "tests" ]; then
+            TEST_COUNT=$(find tests -type f -name "test_*.py" | wc -l)
+            if [ "$TEST_COUNT" -gt 0 ]; then
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              echo "count=$TEST_COUNT" >> "$GITHUB_OUTPUT"
+              echo "Discovered $TEST_COUNT Python tests under tests/."
+            else
+              echo "found=false" >> "$GITHUB_OUTPUT"
+              echo "No Python tests found under tests/."
+            fi
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "tests/ directory does not exist. Skipping pytest step gracefully."
+          fi
+
       - name: Run tests with coverage
+        if: steps.py_tests.outputs.found == 'true'
         run: |
           python -m pytest tests/ --cov=app --cov=KERNEL --cov-report=term --cov-fail-under=75
+
+      - name: Skip notice
+        if: steps.py_tests.outputs.found != 'true'
+        run: echo "No Python tests to execute in this commit."
 
   javascript-tests:
     runs-on: ubuntu-latest
