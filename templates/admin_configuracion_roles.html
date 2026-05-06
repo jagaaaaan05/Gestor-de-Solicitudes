@@ -42,14 +42,25 @@
               <option value="delete">🗑️ delete</option>
             </select>
           </div>
+          <div class="col-auto">
+            <button class="btn btn-sm btn-outline-primary" id="btnGuardarMatriz" type="button" disabled>
+              <i class="bi bi-floppy"></i> Guardar cambios
+            </button>
+          </div>
+          <div class="col-auto">
+            <button class="btn btn-sm btn-outline-secondary" id="btnCancelarMatriz" type="button" disabled>
+              <i class="bi bi-arrow-counterclockwise"></i> Cancelar
+            </button>
+          </div>
         </div>
+        <div class="small mt-2 text-muted" id="matrizEstadoCambios">Sin cambios pendientes.</div>
       </div>
 
       <div class="card-body p-0">
-        <div class="rbac-matrix-wrap">
-          <table class="table table-sm mb-0" id="tablaMatrizPermisos">
+        <div class="rbac-matrix-wrap matriz-permisos-container">
+          <table class="table table-sm mb-0 matrix-table" id="tablaMatrizPermisos">
             <thead id="matrizHead"></thead>
-            <tbody id="matrizBody"></tbody>
+            <tbody id="matrizPermisosTbody"></tbody>
           </table>
         </div>
       </div>

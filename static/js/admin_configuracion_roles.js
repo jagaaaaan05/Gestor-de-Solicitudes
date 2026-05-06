@@ -1,333 +1,344 @@
 // =============================================================================
 // admin_configuracion_roles.js
-// Módulo para gestión de Roles y Matriz de Permisos
+// Matriz RBAC interactiva (roles x permisos)
 // =============================================================================
 
-// Usar funciones centralizadas desde admin_configuracion_base.js
-const { byId, escapeHtml, getCsrfToken, showUiError, showUiSuccess, fetchJson } = window.AdminConfigCommon;
+const { byId, escapeHtml, showUiError, showUiSuccess, fetchJson, cache } = window.AdminConfigCommon;
+
+const ADMIN_MASTER_CODE = 'ADMIN_MASTER';
+const ADMIN_MASTER_REQUIRED_PERMS = ['admin.panel.view', 'config.view', 'config.edit'];
 
 let roles = [];
-let permisos = [];
-let currentMatrixVisiblePermIds = [];
-let modalTextoEl = null;
+let permissions = [];
+let matrixByRole = {};
+let originalMatrixByRole = {};
+let dirtyRoles = new Set();
+let autoSaveTimers = {};
 let modalTexto = null;
 
-const adminConfigEl = document.getElementById('adminConfigData');
-const CURRENT_SESSION_ROLE_IDS = (() => {
-  const raw = adminConfigEl && adminConfigEl.dataset ? adminConfigEl.dataset.currentSessionRoleIds : '[]';
-  try {
-    const parsed = JSON.parse(raw || '[]');
-    return Array.isArray(parsed) ? parsed.map((v) => Number(v)).filter((v) => Number.isFinite(v)) : [];
-  } catch (_err) {
-    return [];
+function cloneMatrix(matrix) {
+  const cloned = {};
+  for (const key of Object.keys(matrix || {})) {
+    cloned[String(key)] = [...(matrix[key] || [])].map((v) => Number(v));
   }
-})();
-
-// ===== HELPER FUNCTIONS =====
-
-function notifyAndReload(title, message, delayMs = 1400) {
-  showUiSuccess(message, title);
-  setTimeout(() => window.location.reload(), delayMs);
+  return cloned;
 }
 
-// ===== MODAL MANAGEMENT =====
+function setStatusMessage(message, tone = 'muted') {
+  const el = byId('matrizEstadoCambios');
+  if (!el) return;
+  el.className = 'small mt-2';
+  if (tone === 'danger') el.classList.add('text-danger');
+  else if (tone === 'success') el.classList.add('text-success');
+  else if (tone === 'warning') el.classList.add('text-warning');
+  else el.classList.add('text-muted');
+  el.textContent = message;
+}
+
+function updateActionButtons() {
+  const hasChanges = dirtyRoles.size > 0;
+  const btnSave = byId('btnGuardarMatriz');
+  const btnCancel = byId('btnCancelarMatriz');
+  if (btnSave) btnSave.disabled = !hasChanges;
+  if (btnCancel) btnCancel.disabled = !hasChanges;
+  if (!hasChanges) setStatusMessage('Sin cambios pendientes.');
+}
 
 function initializeModal() {
-  modalTextoEl = byId('modalTexto');
-  if (modalTextoEl && window.bootstrap && window.bootstrap.Modal) {
-    modalTexto = new bootstrap.Modal(modalTextoEl);
+  const modalEl = byId('modalTexto');
+  if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+    modalTexto = new bootstrap.Modal(modalEl);
   }
 }
 
 function openModal(tipo, title, data = {}) {
-  if (!modalTexto) {
-    console.warn('Modal de texto no disponible en esta vista.');
-    return;
-  }
+  if (!modalTexto) return;
   byId('modalTextoTitle').textContent = title;
   byId('textoTipo').value = tipo;
   byId('textoId').value = data.id || '';
   byId('textoCodigo').value = data.codigo || '';
-  byId('textoNombre').value = data.nombre || data.label || '';
-
+  byId('textoNombre').value = data.nombre || '';
   byId('textoCodigo').parentElement.classList.toggle('d-none', tipo !== 'rol');
-  byId('franjaFields').classList.toggle('d-none', true); // Roles don't use franjaFields
+  byId('franjaFields').classList.add('d-none');
   modalTexto.show();
 }
 
-// ===== MATRIX FUNCTIONS =====
-
-function _permActionClass(action) {
-  const map = { 'view': 'bg-light', 'create': 'bg-info bg-opacity-10', 'edit': 'bg-warning bg-opacity-10', 'delete': 'bg-danger bg-opacity-10' };
-  return map[action] || 'bg-light';
+function getRoleById(roleId) {
+  return roles.find((r) => Number(r.id) === Number(roleId));
 }
 
-function _updateRoleCounter(rolId) {
-  const row = byId('matrizBody')?.querySelector(`tr[data-rol-id="${rolId}"]`);
-  if (!row) return;
-
-  const checkedCount = Array.from(row.querySelectorAll('.mx-perm:checked')).length;
-  const initialVisible = parseInt(row.dataset.initialVisibleChecked || '0', 10);
-  const baseCount = parseInt(row.dataset.basePermCount || '0', 10);
-
-  // Mostrar qué estará guardado si presiono el botón
-  const preserved = baseCount - initialVisible;
-  const newTotal = preserved + checkedCount;
-
-  const counter = row.querySelector('.rbac-role-count');
-  if (counter) {
-    counter.textContent = `${newTotal} permisos actuales`;
-  }
+function getRolePermissionIdsFromUi(roleId) {
+  return Array.from(
+    document.querySelectorAll(`.permission-checkbox[data-role-id="${roleId}"]:checked`)
+  ).map((cb) => Number(cb.dataset.permissionId));
 }
 
-function cargarMatrizPermisos() {
-  const filtro = (byId('filtroRoles')?.value || '').toLowerCase();
-  const filtroAccion = (byId('filtroAccionPermiso')?.value || 'all').toLowerCase();
-  const thead = byId('matrizHead');
-  const tbody = byId('matrizBody');
+function getPermissionCodes(ids) {
+  const byIdMap = new Map(permissions.map((p) => [Number(p.id), String(p.codigo)]));
+  return ids.map((id) => byIdMap.get(Number(id))).filter(Boolean);
+}
 
-  if (!permisos.length) {
-    thead.innerHTML = '<tr><th colspan="3" class="text-muted p-3">No hay modulos/permisos disponibles</th></tr>';
-    tbody.innerHTML = '';
-    return;
+function validateRolePermissions(roleId, permissionIds) {
+  const role = getRoleById(roleId);
+  if (!role) return { valid: false, message: 'Rol no encontrado en memoria.' };
+
+  if (!permissionIds.length) {
+    return { valid: false, message: 'No se puede dejar un rol sin permisos.' };
   }
 
-  const allCols = [];
-  for (const mod of permisos) {
-    for (const p of (mod.permisos || [])) {
-      allCols.push({ modNombre: mod.nombre, permId: p.id, permAccion: p.accion, modCodigo: mod.codigo });
+  if (String(role.codigo || '').toUpperCase() === ADMIN_MASTER_CODE) {
+    const selectedCodes = new Set(getPermissionCodes(permissionIds));
+    const missing = ADMIN_MASTER_REQUIRED_PERMS.filter((code) => !selectedCodes.has(code));
+    if (missing.length) {
+      return {
+        valid: false,
+        message: `ADMIN_MASTER debe conservar permisos criticos: ${missing.join(', ')}`,
+      };
     }
   }
 
-  const cols = allCols.filter(c => filtroAccion === 'all' || String(c.permAccion).toLowerCase() === filtroAccion);
-  currentMatrixVisiblePermIds = cols.map(c => c.permId);
-
-  if (!cols.length) {
-    thead.innerHTML = '<tr><th class="text-muted p-3">No hay permisos para el filtro seleccionado.</th></tr>';
-    tbody.innerHTML = '';
-    return;
-  }
-
-  const groupedByModule = {};
-  for (const c of cols) {
-    if (!groupedByModule[c.modNombre]) groupedByModule[c.modNombre] = [];
-    groupedByModule[c.modNombre].push(c);
-  }
-
-  const moduleGroups = Object.keys(groupedByModule)
-    .map(modName => `<th colspan="${groupedByModule[modName].length}" class="text-center rbac-module-head" title="${modName}">${modName}</th>`)
-    .join('');
-
-  const permHeaders = cols.map(c =>
-    `<th class="text-center px-1 rbac-perm-head ${_permActionClass(c.permAccion)}" title="${c.modNombre} - ${c.permAccion}"><div class="rbac-perm-label">${c.permAccion}</div></th>`
-  ).join('');
-
-  thead.innerHTML = `
-    <tr>
-      <th rowspan="2" class="align-middle rbac-module-head" style="position:sticky;left:0;z-index:7;border-right:2px solid #dee2e6">Rol</th>
-      ${moduleGroups}
-      <th rowspan="2" class="align-middle text-center rbac-module-head" style="position:sticky;right:0;z-index:7;border-left:2px solid #dee2e6"><i class="bi bi-floppy2"></i></th>
-    </tr>
-    <tr>${permHeaders}</tr>
-  `;
-
-  const filteredRoles = roles.filter(r =>
-    !filtro || r.nombre.toLowerCase().includes(filtro) || r.codigo.toLowerCase().includes(filtro)
-  );
-
-  tbody.innerHTML = filteredRoles.map(rol => {
-    const permSet = new Set((rol.permisos || []).map(p => p.id));
-    const initialVisibleChecked = cols.filter(c => permSet.has(c.permId)).length;
-    const cells = cols.map(c =>
-      `<td class="text-center p-1 ${_permActionClass(c.permAccion)}"><input type="checkbox" class="form-check-input mx-perm" data-rol="${rol.id}" data-perm="${c.permId}" ${permSet.has(c.permId) ? 'checked' : ''}></td>`
-    ).join('');
-    return `
-      <tr data-rol-id="${rol.id}" data-base-perm-count="${permSet.size}" data-initial-visible-checked="${initialVisibleChecked}">
-        <td class="rbac-role-cell">
-          <div class="d-flex align-items-center gap-1 flex-nowrap">
-            <button class="btn btn-link btn-sm p-0 text-secondary flex-shrink-0" onclick="editRol(${rol.id})" title="Editar rol"><i class="bi bi-pencil-square"></i></button>
-            <button class="btn btn-link btn-sm p-0 text-danger flex-shrink-0" onclick="delRol(${rol.id})" title="Eliminar rol"><i class="bi bi-trash3"></i></button>
-            <div class="ms-1 overflow-hidden">
-              <div class="fw-semibold small lh-sm text-truncate" title="${escapeHtml(rol.nombre)}">${escapeHtml(rol.nombre)}</div>
-              <div class="rbac-role-code text-truncate">${escapeHtml(rol.codigo)}</div>
-              <div class="rbac-role-count">${permSet.size} permisos activos</div>
-            </div>
-          </div>
-        </td>
-        ${cells}
-        <td class="text-center rbac-save-cell">
-          <button class="btn btn-sm btn-guardar-rol py-1 px-2" data-rol="${rol.id}" disabled onclick="guardarPermisosRol(${rol.id})" title="Guardar cambios de este rol">
-            <i class="bi bi-check2-circle"></i>
-          </button>
-        </td>
-      </tr>`;
-  }).join('') || `<tr><td colspan="${cols.length + 2}" class="text-muted p-3 text-center">Sin roles definidos.</td></tr>`;
-
-  document.querySelectorAll('#matrizBody .mx-perm').forEach(cb => {
-    cb.addEventListener('change', () => {
-      const rolId = cb.dataset.rol;
-      const btn = document.querySelector(`#matrizBody .btn-guardar-rol[data-rol="${rolId}"]`);
-      if (btn) { btn.disabled = false; btn.classList.add('btn-warning'); }
-      _updateRoleCounter(rolId);
-    });
-  });
+  return { valid: true };
 }
 
 function renderMatrizPermisos() {
-  // FIX: [Bug 2] Keep legacy renderer alias while the canonical function is cargarMatrizPermisos.
-  cargarMatrizPermisos();
+  const filtroRol = (byId('filtroRoles')?.value || '').toLowerCase();
+  const filtroAccion = (byId('filtroAccionPermiso')?.value || 'all').toLowerCase();
+
+  const visiblePermissions = permissions.filter((perm) => {
+    if (filtroAccion === 'all') return true;
+    return String(perm.accion || '').toLowerCase() === filtroAccion;
+  });
+
+  const visibleRoles = roles.filter((role) => {
+    const nombre = String(role.nombre || '').toLowerCase();
+    const codigo = String(role.codigo || '').toLowerCase();
+    return !filtroRol || nombre.includes(filtroRol) || codigo.includes(filtroRol);
+  });
+
+  const thead = byId('matrizHead');
+  const tbody = byId('matrizPermisosTbody');
+  if (!thead || !tbody) return;
+
+  if (!visiblePermissions.length) {
+    thead.innerHTML = '<tr><th class="p-3 text-muted">No hay permisos para este filtro.</th></tr>';
+    tbody.innerHTML = '';
+    return;
+  }
+
+  thead.innerHTML = `
+    <tr>
+      <th class="align-middle" style="position:sticky;left:0;z-index:5;background:#fff;min-width:240px">Rol</th>
+      ${visiblePermissions
+        .map(
+          (perm) => `<th class="text-center small" title="${escapeHtml(perm.codigo)}">${escapeHtml(perm.codigo)}</th>`
+        )
+        .join('')}
+    </tr>
+  `;
+
+  tbody.innerHTML = visibleRoles
+    .map((role) => {
+      const rolePermSet = new Set((matrixByRole[String(role.id)] || []).map((v) => Number(v)));
+      const cells = visiblePermissions
+        .map((perm) => {
+          const checked = rolePermSet.has(Number(perm.id)) ? 'checked' : '';
+          return `
+            <td class="text-center">
+              <input
+                type="checkbox"
+                class="form-check-input permission-checkbox"
+                data-role-id="${role.id}"
+                data-permission-id="${perm.id}"
+                ${checked}
+              >
+            </td>
+          `;
+        })
+        .join('');
+
+      return `
+        <tr data-role-id="${role.id}">
+          <td style="position:sticky;left:0;z-index:4;background:#fff">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-person-badge"></i>
+              <div>
+                <strong>${escapeHtml(role.nombre || '')}</strong>
+                <div class="small text-muted">${escapeHtml(role.codigo || '')}</div>
+              </div>
+            </div>
+          </td>
+          ${cells}
+        </tr>
+      `;
+    })
+    .join('');
+
+  document.querySelectorAll('.permission-checkbox').forEach((cb) => {
+    cb.addEventListener('change', onPermissionCheckboxChange);
+  });
 }
 
-window.guardarPermisosRol = async function(rolId) {
-  const rol = roles.find(r => r.id === rolId);
-  if (!rol) return;
-  const visibleChecked = Array.from(document.querySelectorAll(`#matrizBody .mx-perm[data-rol="${rolId}"]:checked`))
-    .map(x => parseInt(x.dataset.perm, 10));
-  const existingAll = new Set((rol.permisos || []).map(p => p.id));
-  const visibleSet = new Set(currentMatrixVisiblePermIds);
-
-  const preserved = Array.from(existingAll).filter(id => !visibleSet.has(id));
-  const permiso_ids = Array.from(new Set([...preserved, ...visibleChecked]));
+async function cargarMatrizPermisos() {
   try {
-    await fetchJson(`/admin/api/roles/${rolId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ codigo: rol.codigo, nombre: rol.nombre, activo: rol.activo, permiso_ids })
-    });
-    rol.permisos = permiso_ids.map(id => ({ id }));
-    const row = document.querySelector(`#matrizBody tr[data-rol-id="${rolId}"]`);
-    if (row) {
-      row.dataset.basePermCount = String(permiso_ids.length);
-      row.dataset.initialVisibleChecked = String(visibleChecked.length);
-    }
-    _updateRoleCounter(rolId);
-    const btn = document.querySelector(`#matrizBody .btn-guardar-rol[data-rol="${rolId}"]`);
-    if (btn) {
-      btn.disabled = true;
-      btn.classList.remove('btn-warning');
-      btn.classList.add('btn-outline-success');
-      setTimeout(() => { btn.classList.remove('btn-outline-success'); }, 1500);
-    }
-
-    if (CURRENT_SESSION_ROLE_IDS.includes(rolId)) {
-      notifyAndReload('Permisos actualizados', 'Tus permisos cambiaron. Se recargara la pagina para aplicar los accesos actualizados.');
-    } else {
-      showUiSuccess('Permisos del rol guardados.');
-    }
-  } catch (e) {
-    if (e.status === 403) {
-      notifyAndReload('Permisos insuficientes', 'No tienes permiso para editar roles. Si te lo revocaste, vuelve a iniciar sesion con una cuenta autorizada.');
-      return;
-    }
-    showUiError('Error guardando permisos', e.message || 'No fue posible guardar los permisos del rol.');
+    const response = await fetchJson('/admin/api/roles/matriz');
+    const payload = response.data || {};
+    roles = payload.roles || [];
+    permissions = payload.permissions || [];
+    matrixByRole = cloneMatrix(payload.matrix || {});
+    originalMatrixByRole = cloneMatrix(payload.matrix || {});
+    dirtyRoles = new Set();
+    updateActionButtons();
+    renderMatrizPermisos();
+  } catch (err) {
+    showUiError('Error cargando matriz', err.message || 'No fue posible cargar la matriz RBAC.');
   }
+}
+
+function markRoleDirty(roleId) {
+  dirtyRoles.add(String(roleId));
+  setStatusMessage(`Cambios pendientes en ${dirtyRoles.size} rol(es).`, 'warning');
+  updateActionButtons();
+}
+
+async function guardarMatrizPermisos() {
+  if (!dirtyRoles.size) return;
+  const queue = [...dirtyRoles];
+  for (const roleId of queue) {
+    const ok = await guardarPermisosRolMatriz(roleId, false);
+    if (!ok) return;
+  }
+  setStatusMessage('Cambios guardados correctamente.', 'success');
+  showUiSuccess('Cambios guardados', 'Matriz RBAC actualizada.');
+}
+
+window.cargarMatrizPermisos = cargarMatrizPermisos;
+window.guardarMatrizPermisos = guardarMatrizPermisos;
+
+function cancelarMatrizPermisos() {
+  matrixByRole = cloneMatrix(originalMatrixByRole);
+  dirtyRoles = new Set();
+  updateActionButtons();
+  renderMatrizPermisos();
+  setStatusMessage('Cambios descartados.', 'muted');
+}
+
+async function guardarPermisosRolMatriz(roleId, silent) {
+  const parsedRoleId = Number(roleId);
+  const permissionIds = getRolePermissionIdsFromUi(parsedRoleId);
+  const validation = validateRolePermissions(parsedRoleId, permissionIds);
+  if (!validation.valid) {
+    showUiError('Validacion RBAC', validation.message);
+    return false;
+  }
+
+  try {
+    await fetchJson('/admin/api/roles/matriz/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role_id: parsedRoleId, permission_ids: permissionIds }),
+    });
+
+    matrixByRole[String(parsedRoleId)] = [...permissionIds];
+    originalMatrixByRole[String(parsedRoleId)] = [...permissionIds];
+    dirtyRoles.delete(String(parsedRoleId));
+    if (cache && typeof cache.clear === 'function') {
+      cache.clear('roles_matriz');
+    }
+
+    updateActionButtons();
+    if (!silent) {
+      showUiSuccess('Permisos guardados', 'Cambios aplicados para el rol seleccionado.');
+    }
+    return true;
+  } catch (err) {
+    showUiError('Error guardando permisos', err.message || 'No fue posible guardar la matriz RBAC.');
+    return false;
+  }
+}
+
+function scheduleAutoSave(roleId) {
+  const key = String(roleId);
+  if (autoSaveTimers[key]) {
+    clearTimeout(autoSaveTimers[key]);
+  }
+  autoSaveTimers[key] = setTimeout(async () => {
+    delete autoSaveTimers[key];
+    await guardarPermisosRolMatriz(key, true);
+  }, 900);
+}
+
+function onPermissionCheckboxChange(event) {
+  const checkbox = event.target;
+  const roleId = checkbox.dataset.roleId;
+  if (!roleId) return;
+
+  const selectedIds = getRolePermissionIdsFromUi(roleId);
+  const validation = validateRolePermissions(roleId, selectedIds);
+  if (!validation.valid) {
+    checkbox.checked = !checkbox.checked;
+    showUiError('Validacion RBAC', validation.message);
+    return;
+  }
+
+  matrixByRole[String(roleId)] = [...selectedIds];
+  markRoleDirty(roleId);
+  scheduleAutoSave(roleId);
+}
+
+window.editRol = function editRol(id) {
+  const role = getRoleById(id);
+  if (role) openModal('rol', 'Editar rol', role);
 };
 
-// ===== GLOBAL EVENT HANDLERS =====
-
-window.editRol = function(id) {
-  const r = roles.find(x => x.id === id);
-  if (r) openModal('rol', 'Editar rol', r);
-};
-
-window.delRol = async function(id) {
+window.delRol = async function delRol(id) {
   if (!confirm('Eliminar rol?')) return;
   try {
     await fetchJson(`/admin/api/roles/${id}`, { method: 'DELETE' });
-    await cargarDatos();
     showUiSuccess('Rol eliminado.');
-  } catch (e) {
-    showUiError('Error eliminando rol', e.message);
+    await cargarMatrizPermisos();
+  } catch (err) {
+    showUiError('Error eliminando rol', err.message || 'No fue posible eliminar el rol.');
   }
 };
-
-// ===== DATA LOADING =====
-
-async function cargarDatos() {
-  try {
-    const [rolesData, permisosData] = await Promise.all([
-      fetchJson('/admin/api/roles'),
-      fetchJson('/admin/api/permisos')
-    ]);
-
-    roles = rolesData.data || [];
-    permisos = permisosData.data || [];
-
-    cargarMatrizPermisos();
-  } catch (e) {
-    showUiError('Error cargando datos', e.message);
-  }
-}
-
-// ===== FORM SUBMISSION =====
 
 document.addEventListener('DOMContentLoaded', () => {
   initializeModal();
 
+  byId('filtroRoles')?.addEventListener('input', renderMatrizPermisos);
+  byId('filtroAccionPermiso')?.addEventListener('change', renderMatrizPermisos);
+  byId('btnGuardarMatriz')?.addEventListener('click', guardarMatrizPermisos);
+  byId('btnCancelarMatriz')?.addEventListener('click', cancelarMatrizPermisos);
+  byId('btnNuevoRol')?.addEventListener('click', () => openModal('rol', 'Nuevo rol'));
+
   if (byId('formTextoSimple')) {
-    byId('formTextoSimple').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const tipo = byId('textoTipo').value;
-      const id = byId('textoId').value;
-      const nombre = byId('textoNombre').value.trim();
-      const codigo = byId('textoCodigo').value.trim();
+    byId('formTextoSimple').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const roleId = byId('textoId').value;
+      const nombre = (byId('textoNombre').value || '').trim();
+      const codigo = (byId('textoCodigo').value || '').trim();
 
-      if (tipo !== 'rol') {
-        showUiError('Validacion', 'Este formulario solo maneja roles.');
+      if (!codigo || !nombre) {
+        showUiError('Validacion', 'Codigo y nombre son obligatorios.');
         return;
       }
 
-      if (!codigo) {
-        showUiError('Validacion', 'El codigo del rol es obligatorio.');
-        return;
-      }
-
-      if (!nombre) {
-        showUiError('Validacion', 'El nombre del rol es obligatorio.');
-        return;
-      }
-
-      let url = '', method = 'POST';
-      if (id) {
-        url = `/admin/api/roles/${id}`;
-        method = 'PUT';
-      } else {
-        url = '/admin/api/roles';
-      }
+      const endpoint = roleId ? `/admin/api/roles/${roleId}` : '/admin/api/roles';
+      const method = roleId ? 'PUT' : 'POST';
 
       try {
-        await fetchJson(url, {
-          method: method,
+        await fetchJson(endpoint, {
+          method,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ codigo, nombre, activo: true, permiso_ids: [] })
+          body: JSON.stringify({ codigo, nombre, activo: true, permiso_ids: [] }),
         });
         modalTexto?.hide();
-        await cargarDatos();
-        const accion = id ? 'actualizado' : 'creado';
-        showUiSuccess(`Rol ${accion}.`);
-      } catch (error) {
-        showUiError(
-          'Error guardando rol',
-          error.message || 'No fue posible guardar el rol.',
-          [error.errorCode ? `Codigo: ${error.errorCode}` : '', error.requestId ? `Request ID: ${error.requestId}` : ''].filter(Boolean).join(' · ')
-        );
+        showUiSuccess(`Rol ${roleId ? 'actualizado' : 'creado'}.`);
+        await cargarMatrizPermisos();
+      } catch (err) {
+        showUiError('Error guardando rol', err.message || 'No fue posible guardar el rol.');
       }
     });
   }
 
-  // Attach filter handlers
-  if (byId('filtroRoles')) {
-    byId('filtroRoles').addEventListener('input', cargarMatrizPermisos);
-  }
-  if (byId('filtroAccionPermiso')) {
-    byId('filtroAccionPermiso').addEventListener('change', cargarMatrizPermisos);
-  }
-
-  // Button handler
-  if (byId('btnNuevoRol')) {
-    byId('btnNuevoRol').addEventListener('click', () => openModal('rol', 'Nuevo rol'));
-  }
-
-  // Load initial data
-  cargarDatos();
+  cargarMatrizPermisos();
 });

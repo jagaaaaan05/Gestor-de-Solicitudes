@@ -4,7 +4,7 @@ Gestiona solicitudes, cupos y estadísticas
 """
 import re
 from flask import Blueprint, render_template, request, session, redirect, url_for
-from app.database import execute_query, execute_query_single, execute_insert_return_id, execute_update
+from app.database import execute_query, execute_query_single, execute_insert_return_id, execute_update, get_connection
 from app.models.usuario_model import Solicitud, Cupo, CupoDiario
 from app.services.solicitud_service import actualizar_estado_solicitud
 from app.services.solicitud_service import invalidate_catalogos_cache
@@ -127,6 +127,28 @@ def _refresh_current_session_rbac():
     if usuario_id:
         session["roles"] = list_user_roles(usuario_id)
         session["permissions"] = get_permissions_for_user(usuario_id)
+
+
+def _update_role_permissions_transactional(rol_id, permiso_ids):
+    """Actualiza permisos de rol dentro de una sola transaccion SQL."""
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM rol_permiso WHERE rol_id = ?", (rol_id,))
+        for permiso_id in permiso_ids:
+            cursor.execute(
+                "INSERT INTO rol_permiso (rol_id, permiso_id) VALUES (?, ?)",
+                (rol_id, permiso_id),
+            )
+        conn.commit()
+    except Exception:
+        if conn is not None:
+            conn.rollback()
+        raise
+    finally:
+        if conn is not None:
+            conn.close()
 
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login():
@@ -1092,6 +1114,167 @@ def api_get_roles():
         return success(list_roles(), "Roles obtenidos")
     except Exception as e:
         app_logger.error(f"Error consultando roles: {e}")
+        return error(f"Error interno del servidor: {str(e)}", status_code=500)
+
+
+@admin_bp.route("/api/roles/matriz", methods=["GET"])
+@require_permission("config.view")
+def api_get_roles_matriz():
+    """Retorna estructura completa de matriz RBAC: roles, permisos y asignaciones."""
+    try:
+        roles_rows = execute_query(
+            """
+            SELECT rol_id, codigo, nombre, activo
+            FROM rol
+            WHERE activo = 1
+            ORDER BY CASE WHEN codigo = 'ADMIN_MASTER' THEN 0 ELSE 1 END, nombre
+            """
+        )
+        permisos_rows = execute_query(
+            """
+            SELECT p.permiso_id, m.codigo AS modulo, m.nombre AS modulo_nombre, p.accion
+            FROM permiso p
+            INNER JOIN modulo m ON m.modulo_id = p.modulo_id
+            WHERE p.activo = 1 AND m.activo = 1
+            ORDER BY m.codigo, p.accion
+            """
+        )
+        matrix_rows = execute_query(
+            """
+            SELECT rp.rol_id, rp.permiso_id
+            FROM rol_permiso rp
+            INNER JOIN rol r ON r.rol_id = rp.rol_id
+            WHERE r.activo = 1
+            """
+        )
+
+        roles_data = [
+            {
+                "id": int(row[0]),
+                "codigo": row[1],
+                "nombre": row[2],
+                "activo": bool(row[3]),
+            }
+            for row in roles_rows
+        ]
+        permissions_data = [
+            {
+                "id": int(row[0]),
+                "codigo": f"{row[1]}.{row[3]}",
+                "modulo": row[1],
+                "modulo_nombre": row[2],
+                "accion": row[3],
+            }
+            for row in permisos_rows
+        ]
+
+        matrix = {str(role["id"]): [] for role in roles_data}
+        for row in matrix_rows:
+            role_id = str(int(row[0]))
+            permiso_id = int(row[1])
+            matrix.setdefault(role_id, []).append(permiso_id)
+
+        return success(
+            {
+                "roles": roles_data,
+                "permissions": permissions_data,
+                "matrix": matrix,
+            },
+            "Matriz RBAC obtenida",
+        )
+    except Exception as e:
+        app_logger.error(f"Error consultando matriz RBAC: {e}")
+        return error(f"Error interno del servidor: {str(e)}", status_code=500)
+
+
+@admin_bp.route("/api/roles/matriz/update", methods=["POST"])
+@require_permission("config.edit")
+@rate_limit(60, 60, methods=["POST"])
+def api_update_roles_matriz():
+    """Actualiza asignaciones de permisos para un rol desde la matriz interactiva."""
+    try:
+        if not _is_admin_master_session():
+            return error("Solo ADMIN_MASTER puede cambiar permisos", status_code=403)
+
+        payload = validate_json_payload(
+            request.get_json() or {},
+            {
+                "role_id": {"type": "int", "required": True, "min": 1},
+                "permission_ids": {"type": "list", "required": True, "item_type": "int"},
+            },
+            allow_unknown=False,
+        )
+
+        role_id = int(payload["role_id"])
+        permission_ids = sorted(set(int(pid) for pid in (payload.get("permission_ids") or [])))
+
+        role_row = execute_query_single(
+            "SELECT rol_id, codigo, nombre, activo FROM rol WHERE rol_id = ?",
+            (role_id,),
+        )
+        if not role_row:
+            return error("Rol no encontrado", status_code=404)
+        if not bool(role_row[3]):
+            return error("No se puede modificar un rol inactivo", status_code=400)
+
+        if not permission_ids:
+            return error("No se puede dejar un rol sin permisos", status_code=400)
+
+        valid_rows = execute_query(
+            "SELECT permiso_id FROM permiso WHERE permiso_id IN ({})".format(
+                ",".join("?" for _ in permission_ids)
+            ),
+            tuple(permission_ids),
+        )
+        valid_ids = {int(r[0]) for r in valid_rows}
+        if len(valid_ids) != len(permission_ids):
+            return error("Se enviaron permisos inválidos", status_code=400)
+
+        role_code = role_row[1]
+        if role_code == "ADMIN_MASTER":
+            critical_rows = execute_query(
+                """
+                SELECT m.codigo + '.' + p.accion AS codigo_permiso
+                FROM permiso p
+                INNER JOIN modulo m ON m.modulo_id = p.modulo_id
+                WHERE p.permiso_id IN ({})
+                """.format(",".join("?" for _ in permission_ids)),
+                tuple(permission_ids),
+            )
+            selected_codes = {str(r[0]) for r in critical_rows}
+            required_codes = {"admin.panel.view", "config.view", "config.edit"}
+            missing_critical = sorted(required_codes - selected_codes)
+            if missing_critical:
+                return error(
+                    "No se puede desasignar permiso crítico de ADMIN_MASTER",
+                    status_code=400,
+                    details={"missing_permissions": missing_critical},
+                )
+
+        _update_role_permissions_transactional(role_id, permission_ids)
+        rotate_csrf_token()
+        _refresh_current_session_rbac()
+        _audit_admin_change(
+            "config.role.permissions.update",
+            "rol",
+            role_id,
+            {
+                "codigo": role_code,
+                "nombre": role_row[2],
+                "permission_ids": permission_ids,
+            },
+        )
+        return success(
+            {
+                "role_id": role_id,
+                "permission_ids": permission_ids,
+            },
+            "Permisos de rol actualizados",
+        )
+    except ValueError as ve:
+        return error(str(ve), status_code=400)
+    except Exception as e:
+        app_logger.error(f"Error actualizando matriz RBAC: {e}")
         return error(f"Error interno del servidor: {str(e)}", status_code=500)
 
 
