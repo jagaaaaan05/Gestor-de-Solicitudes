@@ -47,11 +47,7 @@
                     {{ access_summary }} Usa este menú como punto central para ingresar solo a las funciones habilitadas para tu perfil.
                 </div>
             </div>
-            <div class="pt-1">
-                <a href="{{ url_for('auth.logout') }}" class="logout-btn">
-                    <i class="bi bi-box-arrow-right"></i> Cerrar sesión
-                </a>
-            </div>
+            <!-- CHANGE: [Task 4] Removed duplicate logout button; logout is available in the top navbar -->
         </div>
     </div>
 

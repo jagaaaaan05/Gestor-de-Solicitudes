@@ -45,6 +45,18 @@
             background: linear-gradient(92deg, #0f2f59 0%, #1d5cab 55%, #257ec1 100%);
             box-shadow: 0 8px 28px rgba(12, 31, 59, 0.22);
             backdrop-filter: blur(6px);
+            /* // FIX: [Bug 1] Keep navbar/dropdowns above page content and prevent clipping. */
+            position: relative;
+            z-index: 1100;
+            overflow: visible;
+        }
+
+        /* // FIX: [Bug 1] Ensure dropdown parents do not clip absolute/floating menus. */
+        .navbar .container-fluid,
+        .navbar .navbar-collapse,
+        .navbar .navbar-nav,
+        .navbar .config-nav-dropdown {
+            overflow: visible;
         }
 
         .navbar-brand {
@@ -291,6 +303,64 @@
             to {
                 opacity: 1;
                 transform: translateY(0);
+            }
+        }
+
+        /* CHANGE: [Task 1] Nested dropdown styles for Configuración sub-menu */
+        .config-dropdown-menu {
+            min-width: 220px;
+            /* // FIX: [Bug 1] Raise dropdown layer over matrix/content blocks. */
+            position: absolute;
+            z-index: 1300;
+        }
+
+        .dropdown-submenu {
+            position: relative;
+        }
+
+        .dropdown-submenu .config-submenu {
+            /* // FIX: [Bug 2] Expand nested catalog items inline inside the same dropdown. */
+            display: none;
+            position: static;
+            min-width: 200px;
+            z-index: 1301;
+            padding-left: 1rem;
+            border-left: 2px solid rgba(29, 92, 171, 0.3);
+            margin-left: 0.5rem;
+            margin-top: 0.25rem;
+        }
+
+        .dropdown-submenu.open > .config-submenu {
+            display: block;
+        }
+
+        .dropdown-submenu-toggle .submenu-arrow {
+            font-size: 0.7rem;
+            opacity: 0.7;
+        }
+
+        .config-dropdown-menu .dropdown-item.active {
+            background: rgba(29, 92, 171, 0.14);
+            color: #0e3f7d;
+            font-weight: 600;
+        }
+
+        /* On small screens, keep inline submenu behavior. */
+        @media (max-width: 991.98px) {
+            .dropdown-submenu .config-submenu {
+                position: static;
+                left: auto;
+                top: auto;
+                display: none;
+                padding-left: 1rem;
+                border-left: 2px solid rgba(29, 92, 171, 0.3);
+                margin-left: 0.5rem;
+            }
+            .dropdown-submenu.open > .config-submenu {
+                display: block;
+            }
+            .dropdown-submenu-toggle .submenu-arrow {
+                display: none;
             }
         }
 

@@ -2,6 +2,7 @@
 Rutas del panel administrador
 Gestiona solicitudes, cupos y estadísticas
 """
+import re
 from flask import Blueprint, render_template, request, session, redirect, url_for
 from app.database import execute_query, execute_query_single, execute_insert_return_id, execute_update
 from app.models.usuario_model import Solicitud, Cupo, CupoDiario
@@ -44,6 +45,36 @@ from KERNEL.responses import success, error
 from KERNEL.logger import app_logger
 
 admin_bp = Blueprint("admin", __name__)
+
+# ===== VALIDATION PATTERNS =====
+
+EMAIL_PATTERN = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+HORA_EN_PUNTO_PATTERN = r'^([01]?\d|2[0-3]):00$'
+CODIGO_ROL_PATTERN = r'^[A-Za-z0-9_.-]{2,64}$'
+
+def validar_email(email):
+    """Valida formato de email."""
+    if not email or not re.match(EMAIL_PATTERN, email.strip()):
+        raise ValueError("Email inválido")
+    return email.strip().lower()
+
+def validar_hora_en_punto(hora):
+    """Valida que la hora esté en punto (ej: 8:00, 10:00)."""
+    if not hora or not re.match(HORA_EN_PUNTO_PATTERN, hora.strip()):
+        raise ValueError("La hora debe ser en punto (ej: 8:00, 10:00)")
+    return hora.strip()
+
+def validar_codigo_rol(codigo):
+    """Valida código de rol."""
+    if not codigo or not re.match(CODIGO_ROL_PATTERN, codigo.strip()):
+        raise ValueError("Código de rol debe ser alfanumérico (2-64 caracteres)")
+    return codigo.strip().upper()
+
+
+@admin_bp.route("/", methods=["GET"])
+def admin_root():
+    """Redirect /admin/ → /admin/panel for convenience."""
+    return redirect(url_for("admin.panel"))
 
 
 def _audit_admin_change(accion, entidad, entidad_id=None, payload=None):
@@ -336,11 +367,12 @@ def estadisticas():
 @admin_bp.route("/logout", methods=["GET"])
 def logout():
     """
-    Logout del administrador
+    Legacy admin logout – delegates to auth.logout so session clearing
+    and audit logging happen in a single place.
+    FIX: [auth] Previous implementation cleared the session directly without
+    emitting an audit log. Now redirects to the canonical auth.logout route.
     """
-    session.clear()
-    rotate_csrf_token()
-    return redirect(url_for("main.welcome"))
+    return redirect(url_for("auth.logout"))
 
 # API Routes para gestión interactiva
 
@@ -378,11 +410,16 @@ def api_create_unidad():
         data = request.get_json()
         nombre = data.get("nombre", "").strip()
         descripcion = data.get("descripcion", "").strip()
-        cupos_generales = int(data.get("cupos_generales", 0))
-        
+        # FIX: [validation] int() conversion without try/except would raise ValueError
+        # and bubble up as a 500. Validate numeric input explicitly.
+        try:
+            cupos_generales = int(data.get("cupos_generales", 0))
+        except (TypeError, ValueError):
+            return error("cupos_generales debe ser un número entero", status_code=400)
+
         if not nombre or cupos_generales < 0:
             return error("Datos invalidos", status_code=400)
-        
+
         unidad_id = UnidadFuncional.create(nombre, descripcion or None)
         Cupo.create(nombre, cupos_generales)
         invalidate_catalogos_cache()
@@ -405,7 +442,11 @@ def api_update_unidad(unidad_id):
         data = request.get_json()
         nombre = data.get("nombre", "").strip()
         descripcion = data.get("descripcion", "").strip()
-        cupos_generales = int(data.get("cupos_generales", 0))
+        # FIX: [validation] Guarded int() conversion for cupos_generales in update endpoint
+        try:
+            cupos_generales = int(data.get("cupos_generales", 0))
+        except (TypeError, ValueError):
+            return error("cupos_generales debe ser un número entero", status_code=400)
 
         unidad_actual = UnidadFuncional.get_by_id(unidad_id)
         if not unidad_actual:
@@ -823,6 +864,69 @@ def configuracion():
     return render_template("admin_configuracion.html")
 
 
+# FIX: [Bug 2] Dedicated routes for Configuracion menu entries (no hash/scroll navigation).
+@admin_bp.route("/configuracion/usuarios", methods=["GET"])
+@require_permission("config.view")
+def configuracion_usuarios():
+    return render_template("admin_configuracion_usuarios.html")
+
+
+# FIX: [Bug 2] Dedicated routes for Configuracion menu entries (no hash/scroll navigation).
+@admin_bp.route("/configuracion/roles", methods=["GET"])
+@require_permission("config.view")
+def configuracion_roles():
+    return render_template("admin_configuracion_roles.html")
+
+
+# FIX: [Bug 2] Dedicated routes for Configuracion menu entries (no hash/scroll navigation).
+@admin_bp.route("/configuracion/permisos", methods=["GET"])
+@require_permission("config.view")
+def configuracion_permisos():
+    return render_template("admin_configuracion_permisos.html")
+
+
+# FIX: [Bug 2] Dedicated routes for Configuracion menu entries (no hash/scroll navigation).
+@admin_bp.route("/configuracion/ajustes", methods=["GET"])
+@require_permission("config.view")
+def configuracion_ajustes():
+    return render_template("admin_configuracion_ajustes.html")
+
+
+# FIX: [Bug 2] Dedicated routes for nested Catalogos entries.
+@admin_bp.route("/configuracion/catalogos/areas", methods=["GET"])
+@require_permission("config.view")
+def configuracion_catalogos_areas():
+    return render_template("admin_configuracion_catalogos_areas.html")
+
+
+# FIX: [Bug 2] Dedicated routes for nested Catalogos entries.
+@admin_bp.route("/configuracion/catalogos/lugares", methods=["GET"])
+@require_permission("config.view")
+def configuracion_catalogos_lugares():
+    return render_template("admin_configuracion_catalogos_lugares.html")
+
+
+# FIX: [Bug 2] Dedicated routes for nested Catalogos entries.
+@admin_bp.route("/configuracion/catalogos/franjas", methods=["GET"])
+@require_permission("config.view")
+def configuracion_catalogos_franjas():
+    return render_template("admin_configuracion_catalogos_franjas.html")
+
+
+# FIX: [Bug 2] Dedicated routes for nested Catalogos entries.
+@admin_bp.route("/configuracion/catalogos/unidades", methods=["GET"])
+@require_permission("config.view")
+def configuracion_catalogos_unidades():
+    return render_template("admin_configuracion_catalogos_unidades.html")
+
+
+# FIX: [Bug 2] Dedicated routes for nested Catalogos entries.
+@admin_bp.route("/configuracion/catalogos/actividades", methods=["GET"])
+@require_permission("config.view")
+def configuracion_catalogos_actividades():
+    return render_template("admin_configuracion_catalogos_actividades.html")
+
+
 @admin_bp.route("/matriz-cupos", methods=["GET"])
 @require_permission("matriz.view")
 def matriz_cupos():
@@ -1006,6 +1110,11 @@ def api_create_role():
             allow_unknown=False,
         )
 
+        try:
+            payload["codigo"] = validar_codigo_rol(payload["codigo"])
+        except ValueError as e:
+            return error(str(e), status_code=400)
+
         role_id = create_role(payload["codigo"], payload["nombre"], payload.get("activo", True))
         permiso_ids = payload.get("permiso_ids") or []
         set_role_permissions(role_id, permiso_ids)
@@ -1150,7 +1259,10 @@ def api_create_administrador():
         )
 
         usuario = payload["usuario"]
-        email = payload.get("email") or None
+        try:
+            email = validar_email(payload.get("email") or "")
+        except ValueError as e:
+            return error(str(e), status_code=400)
         password = payload["password"]
         role_ids = payload["role_ids"]
 
@@ -1659,8 +1771,14 @@ def api_create_franja():
         hora_fin = (data.get("hora_fin") or "").strip()
         orden = int(data.get("orden", 0))
 
-        if not label or not hora_inicio or not hora_fin:
-            return error("Label y horas son obligatorios", status_code=400)
+        if not label:
+            return error("Label es obligatorio", status_code=400)
+
+        try:
+            hora_inicio = validar_hora_en_punto(hora_inicio)
+            hora_fin = validar_hora_en_punto(hora_fin)
+        except ValueError as e:
+            return error(str(e), status_code=400)
 
         franja_id = execute_insert_return_id(
             """

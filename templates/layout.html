@@ -40,6 +40,8 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 {% set perms = session.get('permissions', []) %}
                 {% set has_star = '*' in perms %}
+                {% set current_path = request.path %}
+                {% set is_config_parent_active = current_path.startswith('/admin/configuracion') %}
                 <ul class="navbar-nav ms-auto">
                     {% if session.get('auth_user') %}
                         <li class="nav-item">
@@ -73,18 +75,78 @@
                         {% endif %}
 
                         {% if has_star or 'config.view' in perms or 'admin.view' in perms %}
-                            <li class="nav-item">
-                                <a class="nav-link" href="{{ url_for('admin.configuracion') }}">
+                        <!-- CHANGE: [Task 1] Configuración collapsed dropdown with sub-sections and nested Catálogos -->
+                            <li class="nav-item dropdown config-nav-dropdown">
+                                <!-- // FIX: [Bug 2] Use dedicated routes and active state instead of hash anchors. -->
+                                <a class="nav-link dropdown-toggle {{ 'active' if is_config_parent_active else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i class="bi bi-sliders"></i> Configuración
                                 </a>
-                            </li>
-                        {% endif %}
-
-                        {% if has_star or 'matriz.view' in perms or 'admin.view' in perms %}
-                            <li class="nav-item">
-                                <a class="nav-link" href="{{ url_for('admin.matriz_cupos') }}">
-                                    <i class="bi bi-grid-3x3-gap"></i> Matriz Cupos
-                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end config-dropdown-menu">
+                                    <li>
+                                        <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/usuarios' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_usuarios') }}">
+                                            <i class="bi bi-people me-2"></i>Usuarios
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/roles' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_roles') }}">
+                                            <i class="bi bi-shield-check me-2"></i>Roles
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/permisos' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_permisos') }}">
+                                            <i class="bi bi-key me-2"></i>Permisos (Matriz)
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/ajustes' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_ajustes') }}">
+                                            <i class="bi bi-gear me-2"></i>Ajustes
+                                        </a>
+                                    </li>
+                                    {% if has_star or 'matriz.view' in perms or 'admin.view' in perms %}
+                                    <!-- FIX: [routing] Was incorrectly linking to configuracion#ajustesSection instead of the actual matriz_cupos route -->
+                                    <li>
+                                        <a class="dropdown-item" data-close-dropdown="true" href="{{ url_for('admin.matriz_cupos') }}">
+                                            <i class="bi bi-grid-3x3-gap me-2"></i>Matriz Cupos
+                                        </a>
+                                    </li>
+                                    {% endif %}
+                                    <li><hr class="dropdown-divider"></li>
+                                    <!-- CHANGE: [Task 1] Nested Catálogos sub-menu -->
+                                    <li class="dropdown-submenu">
+                                        <!-- // FIX: [Bug 2] Catálogos is expand/collapse only and does not navigate. -->
+                                        <a class="dropdown-item dropdown-submenu-toggle {{ 'active' if current_path.startswith('/admin/configuracion/catalogos/') else '' }}" href="#" role="button" aria-expanded="false">
+                                            <i class="bi bi-collection me-2"></i>Catálogos
+                                            <i class="bi bi-chevron-right ms-auto float-end submenu-arrow"></i>
+                                        </a>
+                                        <ul class="dropdown-menu config-submenu">
+                                            <li>
+                                                <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/catalogos/areas' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_catalogos_areas') }}">
+                                                    <i class="bi bi-grid-3x3-gap me-2"></i>Áreas
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/catalogos/lugares' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_catalogos_lugares') }}">
+                                                    <i class="bi bi-geo-alt me-2"></i>Lugares
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/catalogos/franjas' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_catalogos_franjas') }}">
+                                                    <i class="bi bi-clock me-2"></i>Franjas Horarias
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/catalogos/unidades' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_catalogos_unidades') }}">
+                                                    <i class="bi bi-building me-2"></i>Unidades
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item {{ 'active' if current_path == '/admin/configuracion/catalogos/actividades' else '' }}" data-close-dropdown="true" href="{{ url_for('admin.configuracion_catalogos_actividades') }}">
+                                                    <i class="bi bi-bookmark-check me-2"></i>Actividades
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </li>
+                                </ul>
                             </li>
                         {% endif %}
 
@@ -178,6 +240,47 @@
     <script src="{{ url_for('static', filename='js/error_catalog.js') }}"></script>
     <script src="{{ url_for('static', filename='js/layout.js') }}"></script>
     
+    <!-- CHANGE: [Task 1] Nested submenu toggle for Catálogos -->
+    <script>
+    (function () {
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.dropdown-submenu-toggle').forEach(function (toggle) {
+                toggle.addEventListener('click', function (e) {
+                    // // FIX: [Bug 2] Catálogos should only expand/collapse inline, never navigate.
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var parent = this.closest('.dropdown-submenu');
+                    var isOpen = parent.classList.contains('open');
+                    // Close all sibling submenus
+                    document.querySelectorAll('.dropdown-submenu.open').forEach(function (el) { el.classList.remove('open'); });
+                    if (!isOpen) {
+                        parent.classList.add('open');
+                    }
+                });
+            });
+
+            // // FIX: [Bug 2] Ensure dropdown closes after selecting a navigable entry.
+            document.querySelectorAll('.config-dropdown-menu a[data-close-dropdown="true"]').forEach(function (link) {
+                link.addEventListener('click', function () {
+                    var dropdownEl = this.closest('.config-nav-dropdown');
+                    if (!dropdownEl) return;
+                    var toggle = dropdownEl.querySelector('.dropdown-toggle');
+                    if (toggle && window.bootstrap && window.bootstrap.Dropdown) {
+                        window.bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+                    }
+                });
+            });
+
+            // Close submenu when main dropdown closes
+            document.querySelectorAll('.config-nav-dropdown').forEach(function (dd) {
+                dd.addEventListener('hidden.bs.dropdown', function () {
+                    dd.querySelectorAll('.dropdown-submenu.open').forEach(function (el) { el.classList.remove('open'); });
+                });
+            });
+        });
+    })();
+    </script>
+
     {% block extra_js %}{% endblock %}
 </body>
 </html>

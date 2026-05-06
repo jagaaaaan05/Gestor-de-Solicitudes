@@ -63,7 +63,7 @@ venv/
 *.sqlite3
 *.mdb
 
-# Test Coverage
+# Test Coverage & Test Files
 htmlcov/
 .tox/
 .coverage
@@ -73,6 +73,12 @@ nosetests.xml
 coverage.xml
 *.cover
 .hypothesis/
+*.test.js
+coverage.json
+coverage_out.txt
+test_results.txt
+tests/
+smoke_auth_cookie.txt
 
 # Logs
 logs/
@@ -88,3 +94,7 @@ sql/*.bak
 # OS
 .DS_Store
 Thumbs.db
+
+# Archivos migrados (legacy)
+templates/admin_configuracion.html
+static/js/admin_configuracion.js

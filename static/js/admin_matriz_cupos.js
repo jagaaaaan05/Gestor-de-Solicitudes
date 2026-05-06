@@ -10,14 +10,79 @@ const diasSemana = [
   { id: 7, nombre: 'Domingo' }
 ];
 
+// FIX: [XSS] Added escapeHtml to sanitize all server-derived values before
+// inserting them into innerHTML (unidad, publicado_at, etc.)
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// FIX: [timezone] mondayOfCurrentWeek() was calling toISOString() which
+// returns a UTC date string.  After 19:00 Bogotá (UTC-5) this would resolve
+// to the next calendar day, selecting the wrong week.  Now uses
+// toLocaleDateString with the Bogotá timezone consistent with todayBogota().
 function mondayOfCurrentWeek() {
-  const d = new Date();
-  const day = (d.getDay() + 6) % 7;
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+  const d = new Date(todayStr + 'T00:00:00');
+  const day = (d.getDay() + 6) % 7; // Monday = 0
   d.setDate(d.getDate() - day);
-  return d.toISOString().slice(0,10);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+// CHANGE: [Task 2] Returns today's date in Bogotá timezone (America/Bogota = UTC-5)
+function todayBogota() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+}
+
+// CHANGE: [Task 2] Lock or unlock matrix inputs based on cargado_fecha vs today
+function applyEditLock() {
+  const banner = document.getElementById('matrizReadonlyBanner');
+  const saveBtn = document.getElementById('btnGuardarBorrador');
+  const publishBtn = document.getElementById('btnPublicar');
+  const inputs = document.querySelectorAll('.area-cupos, .franja-cupos');
+
+  if (!matriz) return;
+
+  const cargadoFecha = matriz.cargado_fecha || null;
+  const hoy = todayBogota();
+  const isLocked = cargadoFecha !== null && cargadoFecha !== hoy;
+
+  if (isLocked) {
+    if (banner) banner.classList.remove('d-none');
+    inputs.forEach(function(inp) { inp.disabled = true; });
+    if (saveBtn) saveBtn.disabled = true;
+    if (publishBtn) publishBtn.disabled = true;
+  } else {
+    if (banner) banner.classList.add('d-none');
+    inputs.forEach(function(inp) { inp.disabled = false; });
+    if (saveBtn) saveBtn.disabled = false;
+    if (publishBtn) publishBtn.disabled = false;
+  }
+}
+
+// FIX: [CSRF] admin_matriz_cupos.js had its own fetchJson that never attached
+// X-CSRF-Token, causing every POST/DELETE to be rejected with HTTP 400 by
+// the server-side CSRF middleware.  Added token injection for all mutations.
+function getCsrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.getAttribute('content') : null;
 }
 
 async function fetchJson(url, options = {}) {
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes((options.method || 'GET').toUpperCase())) {
+    const csrfToken = getCsrfToken();
+    if (csrfToken) {
+      if (!options.headers) options.headers = {};
+      options.headers['X-CSRF-Token'] = csrfToken;
+    }
+  }
   const response = await fetch(url, options);
   const json = await response.json();
   if (!response.ok || json.status === 'error') throw new Error(json.message || 'Error de servidor');
@@ -46,7 +111,7 @@ function renderTables() {
   const tbodyA = document.querySelector('#tablaAreas tbody');
   tbodyA.innerHTML = (matriz.areas || []).map(a => `
     <tr data-id="${a.id}">
-      <td>${a.nombre}</td>
+      <td>${escapeHtml(a.nombre)}</td>
       ${dias.map(d => `
         <td>
           <input type="number" class="form-control form-control-sm area-cupos text-center" data-dia="${d.id}" value="${(a.cupos_por_dia && a.cupos_por_dia[d.id]) || (a.cupos_por_dia && a.cupos_por_dia[String(d.id)]) || 0}" min="0">
@@ -57,7 +122,7 @@ function renderTables() {
   const tbodyF = document.querySelector('#tablaFranjas tbody');
   tbodyF.innerHTML = (matriz.franjas || []).map(f => `
     <tr data-id="${f.id}">
-      <td>${f.label} (${f.hora_inicio}-${f.hora_fin})</td>
+      <td>${escapeHtml(f.label)} (${escapeHtml(f.hora_inicio)}-${escapeHtml(f.hora_fin)})</td>
       ${dias.map(d => `
         <td>
           <input type="number" class="form-control form-control-sm franja-cupos text-center" data-dia="${d.id}" value="${(f.cupos_por_dia && f.cupos_por_dia[d.id]) || (f.cupos_por_dia && f.cupos_por_dia[String(d.id)]) || 0}" min="0">
@@ -68,6 +133,8 @@ function renderTables() {
   renderTotales('tablaAreas', '.area-cupos');
   renderTotales('tablaFranjas', '.franja-cupos');
   bindRecalculate();
+  // CHANGE: [Task 2] Apply edit lock after table renders
+  applyEditLock();
 }
 
 function renderTotales(tableId, inputSelector) {
@@ -182,11 +249,19 @@ async function cargarMatriz() {
   renderTables();
 }
 
+// FIX: [double-submit] Added loading-state locks to prevent duplicate requests
+// when a user clicks Cargar, Guardar or Publicar multiple times in quick succession.
 document.getElementById('btnCargar').addEventListener('click', async () => {
-  try { await cargarMatriz(); } catch (e) { alert(e.message); }
+  const btn = document.getElementById('btnCargar');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try { await cargarMatriz(); } catch (e) { alert(e.message); } finally { btn.disabled = false; }
 });
 
 document.getElementById('btnGuardarBorrador').addEventListener('click', async () => {
+  const btn = document.getElementById('btnGuardarBorrador');
+  if (btn.disabled) return;
+  btn.disabled = true;
   try {
     const unidad = document.getElementById('unidadSelect').value;
     const semana_inicio = document.getElementById('semanaInicio').value;
@@ -198,14 +273,19 @@ document.getElementById('btnGuardarBorrador').addEventListener('click', async ()
     });
     await cargarMatriz();
     alert('Borrador guardado');
-  } catch (e) { alert(e.message); }
+  } catch (e) { alert(e.message); } finally { btn.disabled = false; }
 });
 
 document.getElementById('btnPublicar').addEventListener('click', async () => {
+  // FIX: [double-submit] Disable publish button during async operation
+  const btn = document.getElementById('btnPublicar');
+  if (btn.disabled) return;
+  btn.disabled = true;
   try {
     const validacion = validarConsistenciaAntesPublicar();
     if (!validacion.ok) {
       mostrarInconsistenciasPublicacion(validacion.details);
+      btn.disabled = false;
       return;
     }
 
@@ -230,9 +310,11 @@ document.getElementById('btnPublicar').addEventListener('click', async () => {
     if (msg.toLowerCase().includes('franja') && msg.toLowerCase().includes('super')) {
       const details = msg.includes(':') ? msg.split(':').slice(1).join(':').split(';').map(x => x.trim()).filter(Boolean) : [];
       mostrarInconsistenciasPublicacion(details);
-      return;
+    } else {
+      alert(e.message);
     }
-    alert(e.message);
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -253,11 +335,11 @@ function renderMatricesPublicadas(data) {
   if (!data.length) { tbody.innerHTML = '<tr><td colspan="4" class="text-muted text-center p-3">Sin matrices publicadas.</td></tr>'; return; }
   tbody.innerHTML = data.map(m => `
     <tr data-id="${m.id}">
-      <td>${labelSemana(m.semana_inicio, m.semana_fin)}</td>
-      <td>${m.unidad || '—'}</td>
-      <td>${m.publicado_at || '—'}</td>
+      <td>${escapeHtml(labelSemana(m.semana_inicio, m.semana_fin))}</td>
+      <td>${escapeHtml(m.unidad) || '—'}</td>
+      <td>${escapeHtml(m.publicado_at) || '—'}</td>
       <td class="d-flex gap-1">
-        <button class="btn btn-sm btn-outline-primary" onclick="visualizarMatriz('${(m.unidad || '').replace(/'/g, "&#39;")}', '${m.semana_inicio || ''}')" title="Ver matriz">
+        <button class="btn btn-sm btn-outline-primary" onclick="visualizarMatriz('${escapeHtml((m.unidad || '').replace(/'/g, '\\\''))}', '${escapeHtml(m.semana_inicio || '')}')" title="Ver matriz">
           <i class="bi bi-eye"></i>
         </button>
         <button class="btn btn-sm btn-outline-danger" onclick="eliminarMatriz(${m.id})" title="Eliminar matriz">

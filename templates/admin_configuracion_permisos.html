@@ -1,0 +1,56 @@
+{% extends "layout.html" %}
+
+{% block title %}Configuración - Permisos Disponibles - Gestor de Solicitudes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_configuracion.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-1"><i class="bi bi-key"></i> Permisos Disponibles</h3>
+        <div class="page-header-desc">Referencia de los permisos disponibles en el sistema (solo lectura).</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.panel') }}"><i class="bi bi-arrow-left"></i> Volver al panel</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <strong>Módulos y Permisos del Sistema</strong>
+      </div>
+      <div class="card-body">
+        <div id="permisosContainer" class="table-responsive">
+          <table class="table table-sm" id="tablaPermisos">
+            <thead>
+              <tr>
+                <th>Módulo</th>
+                <th>Permiso</th>
+                <th>Acción</th>
+                <th>Descripción</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPermisos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div
+  id="adminConfigData"
+  class="d-none"
+  data-current-session-role-ids='{{ ((session.get("roles") or []) | map(attribute="id") | list) | tojson }}'>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- Cargar helpers comunes PRIMERO -->
+<script src="{{ url_for('static', filename='js/admin_configuracion_base.js') }}"></script>
+<!-- Cargar módulo específico SEGUNDO -->
+<script src="{{ url_for('static', filename='js/admin_configuracion_permisos.js') }}"></script>
+{% endblock %}

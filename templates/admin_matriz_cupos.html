@@ -11,6 +11,12 @@
     <a class="btn btn-outline-secondary" href="{{ url_for('admin.panel') }}"><i class="bi bi-arrow-left"></i> Volver al panel</a>
 </div>
 
+<!-- CHANGE: [Task 2] Read-only banner shown when matrix is locked (loaded on a previous day) -->
+<div id="matrizReadonlyBanner" class="alert alert-warning d-flex align-items-center gap-2 d-none" role="alert">
+    <i class="bi bi-lock-fill fs-5"></i>
+    <span>Esta matriz solo puede editarse el día de su cargue.</span>
+</div>
+
 <div class="card mb-3">
     <div class="card-body">
         <div class="row g-3 align-items-end">

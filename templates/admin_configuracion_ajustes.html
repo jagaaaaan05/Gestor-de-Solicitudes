@@ -1,0 +1,84 @@
+{% extends "layout.html" %}
+
+{% block title %}Ajustes - Gestor de Solicitudes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_configuracion.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-1"><i class="bi bi-sliders"></i> Ajustes</h3>
+        <div class="page-header-desc">Configura la ventana de solicitudes y parámetros operativos.</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.panel') }}"><i class="bi bi-arrow-left"></i> Volver al panel</a>
+</div>
+
+<div class="row g-3 mb-3" id="ajustesSection">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <strong>Ventana de Solicitudes</strong>
+        <button class="btn btn-sm btn-success" id="btnGuardarVentanaSolicitud"><i class="bi bi-check2"></i> Guardar ventana</button>
+      </div>
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label">Dia inicio permitido</label>
+            <select id="solDiaInicio" class="form-select"></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Dia fin permitido</label>
+            <select id="solDiaFin" class="form-select"></select>
+          </div>
+          <div class="col-md-4">
+            <div class="form-check mt-4">
+              <input class="form-check-input" type="checkbox" id="solHabilitado" checked>
+              <label class="form-check-label" for="solHabilitado">Habilitar creacion de solicitudes</label>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Hora apertura</label>
+            <input type="time" id="solHoraInicio" class="form-control" value="00:00">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Hora cierre</label>
+            <input type="time" id="solHoraFin" class="form-control" value="23:59">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Cierre por fecha <span class="text-muted small">(opcional)</span></label>
+            <div class="input-group">
+              <input type="date" id="solFechaCierre" class="form-control">
+              <button class="btn btn-outline-secondary" type="button" id="btnLimpiarFechaCierre" title="Quitar fecha de cierre"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="form-text">Desde esta fecha nadie puede crear solicitudes (excepto ADMIN_MASTER).</div>
+          </div>
+        </div>
+        <div class="small text-muted mt-2">
+          El día de inicio también define el corte del ciclo: a las 00:00 (hora Bogotá) se limpia operación de ciclos anteriores.
+          Define apertura y cierre con día + hora (hora Bogotá) para evitar que usuarios llenen solicitudes fuera de ventana.
+          Cuando la ventana está cerrada, ningún rol puede crear solicitudes excepto ADMIN_MASTER.
+        </div>
+        <div class="alert alert-info py-2 px-3 mt-3 mb-0" id="solVentanaResumen" role="status" aria-live="polite" aria-atomic="true" data-auto-hide="false">
+          Ventana actual: cargando...
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div
+  id="adminConfigData"
+  class="d-none"
+  data-current-session-role-ids='{{ ((session.get("roles") or []) | map(attribute="id") | list) | tojson }}'>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- Cargar helpers comunes PRIMERO -->
+<script src="{{ url_for('static', filename='js/admin_configuracion_base.js') }}"></script>
+<!-- Cargar módulo específico SEGUNDO -->
+<script src="{{ url_for('static', filename='js/admin_configuracion_ajustes.js') }}"></script>
+{% endblock %}

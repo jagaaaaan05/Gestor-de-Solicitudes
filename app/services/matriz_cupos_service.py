@@ -101,7 +101,7 @@ def obtener_matriz(unidad_nombre, fecha_semana=None):
 
     row_pub = execute_query_single(
         """
-        SELECT TOP 1 matriz_id, estado, publicado, publicado_at
+        SELECT TOP 1 matriz_id, estado, publicado, publicado_at, created_at
         FROM matriz_cupos_publicacion
         WHERE unidad_id = ? AND semana_inicio = ?
         ORDER BY CASE WHEN estado='PUBLICADA' THEN 0 ELSE 1 END, matriz_id DESC
@@ -112,6 +112,17 @@ def obtener_matriz(unidad_nombre, fecha_semana=None):
     matriz_id = row_pub[0] if row_pub else None
     estado = row_pub[1] if row_pub else "BORRADOR"
     publicado = bool(row_pub[2]) if row_pub else False
+    # CHANGE: [Task 2] Expose created_at as Bogotá-local date string for edit-lock check
+    created_at_raw = row_pub[4] if row_pub and row_pub[4] else None
+    if created_at_raw:
+        if hasattr(created_at_raw, 'replace'):
+            created_at_bogota = created_at_raw.replace(tzinfo=ZoneInfo("UTC")).astimezone(BOGOTA_TZ)
+        else:
+            from datetime import datetime as _dt
+            created_at_bogota = _dt.fromisoformat(str(created_at_raw)).replace(tzinfo=ZoneInfo("UTC")).astimezone(BOGOTA_TZ)
+        cargado_fecha = created_at_bogota.strftime("%Y-%m-%d")
+    else:
+        cargado_fecha = None
 
     areas_rows = execute_query("SELECT area_id, nombre FROM area ORDER BY nombre")
     franjas_rows = execute_query("SELECT franja_id, label, hora_inicio, hora_fin FROM franja_horaria ORDER BY hora_inicio")
@@ -153,6 +164,8 @@ def obtener_matriz(unidad_nombre, fecha_semana=None):
         "estado": estado,
         "publicado": publicado,
         "matriz_id": matriz_id,
+        # CHANGE: [Task 2] Date the matrix was first created (Bogotá TZ) for edit-lock
+        "cargado_fecha": cargado_fecha,
         "dias": DIAS_SEMANA,
         "areas": [
             {

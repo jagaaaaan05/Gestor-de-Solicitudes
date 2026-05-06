@@ -1,0 +1,116 @@
+{% extends "layout.html" %}
+
+{% block title %}Configuración - Roles - Gestor de Solicitudes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_configuracion.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-1"><i class="bi bi-shield-check"></i> Roles y Permisos</h3>
+        <div class="page-header-desc">Administra qué puede hacer cada rol del sistema.</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.panel') }}"><i class="bi bi-arrow-left"></i> Volver al panel</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-gradient border-0">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="mb-1"><i class="bi bi-shield-check"></i> Matriz de Roles y Permisos</h5>
+            <p class="mb-0 text-muted small">Administra qué puede hacer cada rol del sistema. Incluye las nuevas unidades por EMASIVO 10 y EMASIVO 16.</p>
+          </div>
+          <button class="btn btn-primary" id="btnNuevoRol"><i class="bi bi-plus-circle"></i> Nuevo rol</button>
+        </div>
+      </div>
+
+      <div class="card-body border-bottom bg-light p-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-auto flex-grow-1">
+            <input type="text" id="filtroRoles" class="form-control form-control-sm" placeholder="🔍 Buscar rol por nombre o código...">
+          </div>
+          <div class="col-auto">
+            <select id="filtroAccionPermiso" class="form-select form-select-sm">
+              <option value="all">Todas las acciones</option>
+              <option value="view">📖 view</option>
+              <option value="create">➕ create</option>
+              <option value="edit">✏️ edit</option>
+              <option value="delete">🗑️ delete</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        <div class="rbac-matrix-wrap">
+          <table class="table table-sm mb-0" id="tablaMatrizPermisos">
+            <thead id="matrizHead"></thead>
+            <tbody id="matrizBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalTexto" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="formTextoSimple">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalTextoTitle">Nuevo</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="textoTipo">
+          <input type="hidden" id="textoId">
+          <div class="mb-2">
+            <label class="form-label">Codigo (solo roles)</label>
+            <input type="text" id="textoCodigo" class="form-control">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Nombre/Label</label>
+            <input type="text" id="textoNombre" class="form-control" required>
+          </div>
+          <div id="franjaFields" class="d-none">
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label">Hora inicio</label>
+                <input type="time" id="franjaInicio" class="form-control" step="3600" pattern="([01]?[0-9]|2[0-3]):00">
+                <div id="franjaInicioError" class="invalid-feedback">La hora debe ser en punto (ej: 8:00, 10:00)</div>
+              </div>
+              <div class="col-6">
+                <label class="form-label">Hora fin</label>
+                <input type="time" id="franjaFin" class="form-control" step="3600" pattern="([01]?[0-9]|2[0-3]):00">
+                <div id="franjaFinError" class="invalid-feedback">La hora debe ser en punto (ej: 8:00, 10:00)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div
+  id="adminConfigData"
+  class="d-none"
+  data-current-session-role-ids='{{ ((session.get("roles") or []) | map(attribute="id") | list) | tojson }}'>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- Cargar helpers comunes PRIMERO -->
+<script src="{{ url_for('static', filename='js/admin_configuracion_base.js') }}"></script>
+<!-- Cargar módulo específico SEGUNDO -->
+<script src="{{ url_for('static', filename='js/admin_configuracion_roles.js') }}"></script>
+{% endblock %}
