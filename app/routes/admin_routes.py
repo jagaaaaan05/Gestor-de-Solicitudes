@@ -860,8 +860,8 @@ def api_delete_actividad(actividad_id):
 @admin_bp.route("/configuracion", methods=["GET"])
 @require_permission("config.view")
 def configuracion():
-    """Vista de configuracion dinamica: roles, permisos, lugares y franjas."""
-    return render_template("admin_configuracion.html")
+    """Ruta base de configuración - muestra menú con opciones disponibles."""
+    return render_template("admin_configuracion_menu.html")
 
 
 # FIX: [Bug 2] Dedicated routes for Configuracion menu entries (no hash/scroll navigation).
@@ -882,7 +882,8 @@ def configuracion_roles():
 @admin_bp.route("/configuracion/permisos", methods=["GET"])
 @require_permission("config.view")
 def configuracion_permisos():
-    return render_template("admin_configuracion_permisos.html")
+    # FIX: [Problem 2] Redirect to RBAC roles matrix (interactive roles x permissions assignment)
+    return redirect(url_for("admin.configuracion_roles"))
 
 
 # FIX: [Bug 2] Dedicated routes for Configuracion menu entries (no hash/scroll navigation).
